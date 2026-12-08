@@ -8,6 +8,7 @@
 	import PageHeader from '#lib/components/student/PageHeader.svelte';
 	import Icon from '#lib/components/student/Icon.svelte';
 	import PartnerSelect from '#lib/components/student/PartnerSelect.svelte';
+	import AiCatalogAdvisor from '#lib/components/student/AiCatalogAdvisor.svelte';
 	import { catalog } from '#lib/explore/catalog.svelte.ts';
 	import type { UniversityRecord } from '#lib/explore/universities.ts';
 	import { callServer, errorText } from '#lib/student/api.ts';
@@ -217,6 +218,8 @@
 			return true;
 		});
 	});
+
+	const hasAnyApprovedMatch = $derived(filteredEquivalencies.some((item) => item.hasEquivalent));
 
 	const filledDraftCourses = $derived(
 		draftCourses.filter(
@@ -823,6 +826,15 @@
 				</div>
 			{/if}
 
+			{#if selectedUniversity && !selectedBannerCode && !bannerInstLoading}
+				<AiCatalogAdvisor
+					university={selectedUniversity}
+					{studyTerm}
+					initialCourseQuery={searchBy === 'host' ? '' : courseQuery}
+					bannerUnmapped={true}
+				/>
+			{/if}
+
 			<!-- COURSE SEARCH + FILTERS -->
 			{#if selectedBannerCode}
 				<form onsubmit={runBannerCourseSearch} class="space-y-3">
@@ -1001,15 +1013,25 @@
 						</div>
 					</div>
 				{:else if filteredEquivalencies.length === 0}
-					<div class="rounded-xl border border-[#dce4f0] bg-[#f8faff] p-6 text-center space-y-2">
-						<p class="text-sm font-semibold text-[#0b1c30]">No matching Banner equivalencies found</p>
-						<p class="text-xs text-[#515f74]">
-							{#if equivalencies.length > 0}
-								Try clearing your department filter or unchecking &ldquo;Hide No equivalent&rdquo;.
-							{:else}
-								Courses not yet listed in AUC Banner can still be taken — check the host course catalog and add them manually on the right for advisor evaluation.
-							{/if}
-						</p>
+					<div class="space-y-4">
+						<div class="rounded-xl border border-[#dce4f0] bg-[#f8faff] p-6 text-center space-y-2">
+							<p class="text-sm font-semibold text-[#0b1c30]">No matching Banner equivalencies found</p>
+							<p class="text-xs text-[#515f74]">
+								{#if equivalencies.length > 0}
+									Try clearing your department filter or unchecking &ldquo;Hide No equivalent&rdquo;.
+								{:else}
+									Courses not yet listed in AUC Banner can still be taken — check the host course catalog and add them manually on the right for advisor evaluation.
+								{/if}
+							</p>
+						</div>
+
+						{#if selectedUniversity && (courseQuery.trim() !== '' || totalCatalogCount === 0 || (equivalencies.length > 0 && !equivalencies.some((e) => e.hasEquivalent)))}
+							<AiCatalogAdvisor
+								university={selectedUniversity}
+								{studyTerm}
+								initialCourseQuery={searchBy === 'host' ? '' : courseQuery}
+							/>
+						{/if}
 					</div>
 				{:else}
 					<div class="space-y-2.5 max-h-[640px] overflow-y-auto pr-1">
@@ -1051,6 +1073,14 @@
 							</article>
 						{/each}
 					</div>
+
+					{#if selectedUniversity && !hasAnyApprovedMatch}
+						<AiCatalogAdvisor
+							university={selectedUniversity}
+							{studyTerm}
+							initialCourseQuery={searchBy === 'host' ? '' : courseQuery}
+						/>
+					{/if}
 
 					{#if hasMoreCourses}
 						<div class="pt-1 text-center">

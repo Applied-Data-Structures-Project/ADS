@@ -13,7 +13,8 @@ const apiProxy = {
 			if (
 				pathname === '/api/coach' ||
 				pathname === '/api/internal/email' ||
-				pathname === '/api/transfer-equivalencies'
+				pathname === '/api/transfer-equivalencies' ||
+				pathname === '/api/transfer-equivalencies/ai-search'
 			) {
 				return req.url;
 			}
