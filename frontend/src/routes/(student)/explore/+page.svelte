@@ -3,6 +3,7 @@
   import PageHeader from '#lib/components/student/PageHeader.svelte';
   import Icon from '#lib/components/student/Icon.svelte';
   import CompareTray from '#lib/components/student/CompareTray.svelte';
+  import UniversityAutocomplete from '#lib/components/student/UniversityAutocomplete.svelte';
   import { catalog } from '#lib/explore/catalog.svelte.ts';
   import { eligibilityBadgeClass, evaluateUniversityEligibility } from '#lib/explore/eligibility.ts';
   import { shown, textList, recentSlugs, statusLabel, loadQsRankings, qsSortKey, qsDisplay, type QsMatches, type UniversityRecord } from '#lib/explore/universities.ts';
@@ -16,6 +17,7 @@
   let rankings = $state<QsMatches>({});
   let recent = $state<string[]>([]);
   let query = $state('');
+  let trieSlugs = $state<string[]>([]);   // universities the C++ Trie matched (handles typos and several words)
   let country = $state('All countries');
   let region = $state('All regions');
   let level = $state('All levels');
@@ -45,7 +47,7 @@
       const searchable = [u.official_name.value, u.short_name.value, u.country.value, u.city.value, u.region.value, u.agreement_scope_raw.value].filter(Boolean).join(' ').toLowerCase();
       const terms = (u.available_terms.value ?? []).join(' ').toLowerCase();
       const eligStatus = eligibleOnly ? evaluateUniversityEligibility(u, store.eligibilityProfile).status : null;
-      return (!needle || searchable.includes(needle))
+      return (!needle || searchable.includes(needle) || trieSlugs.includes(u.slug))
         && (country === 'All countries' || u.country.value === country)
         && (region === 'All regions' || u.region.value === region)
         && (level === 'All levels' || (u.agreement_student_levels.value ?? []).includes(level))
@@ -112,10 +114,7 @@
   </div>
 
   <section class="rounded-2xl border border-[#c6c6cd]/50 bg-white p-4 sm:p-5 shadow-sm space-y-4" aria-label="University search and filters">
-    <div class="relative">
-      <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#515f74]"><Icon name="search" class="w-[18px] h-[18px]" /></span>
-      <input aria-label="Search universities" bind:value={query} oninput={resetCount} placeholder="Search universities, countries, cities, or academic scopes..." class="w-full h-12 rounded-xl border border-[#c6c6cd]/60 bg-white pl-11 pr-4 text-sm text-[#0b1c30] placeholder:text-[#78869a] focus:border-[#0b1c30] focus:ring-0" />
-    </div>
+    <UniversityAutocomplete bind:value={query} bind:trieSlugs oninput={resetCount} />
     <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
       <label class="space-y-1.5"><span class="block text-[11px] font-bold tracking-wide text-[#515f74]">COUNTRY</span>
         <select bind:value={country} onchange={resetCount} class="w-full h-10 rounded-xl border-[#c6c6cd]/60 text-xs sm:text-sm bg-white text-[#0b1c30]">{#each countries as c}<option value={c}>{c}</option>{/each}</select></label>
