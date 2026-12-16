@@ -178,6 +178,12 @@ int main() {
     }
     CROW_LOG_INFO << "Universities loaded: " << universityService.count();
 
+    // Trie for the Explore search box: every word of every name, city and country.
+    SearchService searchService;
+    searchService.build(universityService.all());
+    CROW_LOG_INFO << "Search trie: " << searchService.wordCount() << " words, "
+                  << searchService.nodeCount() << " nodes";
+
     SmtpNotifier smtp;   // real emails if SMTP_USER/SMTP_PASS are set, otherwise printed
     letters.setNotifier(&smtp, envOr("SITE_URL", "http://localhost:5173"), "30 November");
 
@@ -330,6 +336,7 @@ int main() {
     registerRecommendationRoutes(app, ctx);
     registerCoursePlanRoutes(app, ctx);
     registerAdminRoutes(app, ctx);
+    registerSearchRoutes(app, searchService);
 
     CROW_LOG_INFO << "Database: " << dbPath;
     app.port(port).multithreaded().run();
