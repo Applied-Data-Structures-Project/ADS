@@ -1,5 +1,5 @@
 <script lang="ts">
-	// G3 (Malak): ask AUC faculty for the required recommendation letter.
+	// G3: ask AUC faculty for the required recommendation letter.
 	// Each request joins that doctor's queue (HashMap: doctor email → Queue of requests), answered oldest first.
 	import PageHeader from '#lib/components/student/PageHeader.svelte';
 	import Icon from '#lib/components/student/Icon.svelte';

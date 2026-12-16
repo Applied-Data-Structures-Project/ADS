@@ -1,5 +1,5 @@
 <script lang="ts">
-	// G3 (Malak): the application, in the 7 steps of IPSO's real Fall 2027 form.
+	// G3: the application, in the 7 steps of IPSO's real Fall 2027 form.
 	// Every "Save & continue" saves the draft (PUT /api/application). Submit is final:
 	// after it the server refuses every edit and upload.
 	import { goto } from '$app/navigation';

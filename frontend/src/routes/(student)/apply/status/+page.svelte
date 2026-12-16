@@ -1,5 +1,5 @@
 <script lang="ts">
-	// G3 (Malak): where the application is in IPSO's review.
+	// G3: where the application is in IPSO's review.
 	// The student sets Draft → Submitted; the admin side moves it to In Review, then Verified or Ineligible.
 	import PageHeader from '#lib/components/student/PageHeader.svelte';
 	import Icon from '#lib/components/student/Icon.svelte';

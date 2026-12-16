@@ -13,11 +13,11 @@ Each store action has a `TODO` naming the backend route that will replace the mo
 | Saved universities | `/saved` | G2 Muhammad |
 | Compare universities | `/compare` | G2 Muhammad |
 | Me (notifications, budget, letters) | `/me` | G2 Muhammad |
-| Eligibility profile | `/profile` | G3 Malak |
-| Application form (7 steps) | `/apply` | G3 Malak |
-| Application status | `/apply/status` | G3 Malak |
-| Recommendation letter | `/letters` | G3 Malak |
-| Faculty letter requests | `/doctor` (in `(faculty)`) | G3 Malak |
+| Eligibility profile | `/profile` | G3 |
+| Application form (7 steps) | `/apply` | G3 |
+| Application status | `/apply/status` | G3 |
+| Recommendation letter | `/letters` | G3 |
+| Faculty letter requests | `/doctor` (in `(faculty)`) | G3 |
 
 To add a page (e.g. Maya's `/explore` or Muhammad's `/saved`), create `(student)/<name>/+page.svelte`
 and add a nav item to `groups` in `+layout.svelte`. `PageHeader` and `Icon` in

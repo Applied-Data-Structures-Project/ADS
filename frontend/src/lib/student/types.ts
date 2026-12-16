@@ -1,5 +1,5 @@
 // Student-side types. Shapes match the database tables and docs/api.md.
-// G1 = Maya (Explore) · G2 = Muhammad (Login, Compare, Saved) · G3 = Malak (Application, Letters)
+// G1 = Maya (Explore) · G2 = Muhammad (Login, Compare, Saved) · G3 = Application, Letters
 
 export type Level = 'UG' | 'GR';
 export type Role = 'student' | 'doctor';

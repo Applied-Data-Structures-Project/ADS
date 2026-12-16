@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Frame for the student pages (same look as /admin). Group 3 (Malak): Application, Status, Letters.
+	// Frame for the student pages (same look as /admin). Group 3: Application, Status, Letters.
 	// Maya and Muhammad add their pages to the "Discover" and "Account" groups when they build them.
 	import { onMount, type Snippet } from 'svelte';
 	import { goto } from '$app/navigation';

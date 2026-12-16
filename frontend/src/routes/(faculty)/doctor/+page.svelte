@@ -1,5 +1,5 @@
 <script lang="ts">
-	// G3 (Malak): a faculty member answers recommendation requests, oldest first.
+	// G3: a faculty member answers recommendation requests, oldest first.
 	// The server keeps a HashMap from doctor email to a Queue of request ids: front() is shown here,
 	// and answering or declining pop()s it.
 	import PageHeader from '#lib/components/student/PageHeader.svelte';

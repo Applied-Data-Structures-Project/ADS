@@ -1,6 +1,6 @@
 // State for Group 3's pages (application, status, letters, doctor).
 //
-// The application, documents and letters live on the C++ server (Malak's HashMaps and Queues,
+// The application, documents and letters live on the C++ server (our HashMaps and Queues,
 // saved in SQLite). Each action below calls one route from docs/api.md through callServer(),
 // then updates this state so the pages redraw. The function names stayed the same as in the
 // mock version, so the pages barely changed.
