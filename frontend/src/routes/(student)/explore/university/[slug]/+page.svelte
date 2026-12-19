@@ -22,12 +22,17 @@
 		loadQsRankings,
 		qsDisplay,
 		rememberUniversity,
-		type QsMatches
+		loadSimilarUniversities,
+		type QsMatches,
+		type SimilarUniversity
 	} from '#lib/explore/universities.ts';
 	import { discovery } from '#lib/student/discovery.svelte.ts';
 	import { store } from '#lib/student/store.svelte.ts';
 
 	let rankings = $state<QsMatches>({});
+    let similar = $state<SimilarUniversity[]>([]);
+    let similarLoading = $state(false);
+    let similarError = $state('');
 	let universityMedia = $state<UniversityMediaMap>({});
 	let extrasLoaded = $state(false);
 	let error = $state('');
@@ -87,6 +92,37 @@
 			extrasLoaded = true;
 		}
 	});
+
+// Load suggestions when the selected university changes.
+$effect(() => {
+    const currentSlug = slug;
+
+    if (!uni) return;
+
+    let cancelled = false;
+
+    similar = [];
+    similarError = '';
+    similarLoading = true;
+
+    loadSimilarUniversities(currentSlug)
+        .then((results) => {
+            if (!cancelled) similar = results;
+        })
+        .catch(() => {
+            if (!cancelled) {
+                similarError = 'Could not load suggestions';
+            }
+        })
+        .finally(() => {
+            if (!cancelled) similarLoading = false;
+        });
+
+    return () => {
+        cancelled = true;
+    };
+});
+
 </script>
 
 <svelte:head>
@@ -191,6 +227,67 @@
 		{/snippet}
 
 		{#snippet sidebar()}
+
+<section class="rounded-2xl border border-[#c6c6cd]/50 bg-white p-5 space-y-4">
+
+    <h2 class="text-lg font-bold">
+        Universities Like This One
+    </h2>
+
+    <p class="text-sm text-[#515f74]">
+        Explore universities with similar exchange opportunities.
+    </p>
+
+    {#if similarLoading}
+        <p class="text-sm">Finding similar universities...</p>
+
+    {:else if similarError}
+        <p class="text-sm text-red-600">{similarError}</p>
+
+    {:else if similar.length === 0}
+        <p class="text-sm">No similar universities found.</p>
+
+    {:else}
+        {#each similar as rec (rec.slug)}
+            <a
+                href={`/explore/university/${encodeURIComponent(rec.slug)}`}
+                class="block rounded-xl border border-[#dce4f0] p-3 hover:bg-[#eff4ff]"
+            >
+                <div class="flex justify-between gap-3">
+                    <div>
+                        <h3 class="text-sm font-semibold">
+                            {rec.name}
+                        </h3>
+
+                        <p class="text-xs text-[#515f74]">
+                            {rec.city}, {rec.country}
+                        </p>
+                    </div>
+
+                    <span class="shrink-0 text-sm font-bold text-[#003ea8]">
+                        {Math.round(rec.score)}%
+                    </span>
+                </div>
+
+                <p class="mt-2 text-xs text-[#515f74]">
+                    {rec.reasons.slice(0, 2).join(' · ')}
+                </p>
+
+                {#if rec.comparedWeight < 70}
+                    <p class="mt-1 text-xs text-amber-700">
+                        Limited comparable information
+                    </p>
+                {/if}
+            </a>
+        {/each}
+    {/if}
+
+    <p class="text-xs text-[#657087]">
+        Similarity does not guarantee exchange eligibility.
+    </p>
+
+</section>
+
 			{#if eligibility}
 				{@const eligTone = eligibilityPillTone(eligibility.status)}
 				<section class="rounded-2xl border border-[#c6c6cd]/50 bg-white p-5 space-y-3">

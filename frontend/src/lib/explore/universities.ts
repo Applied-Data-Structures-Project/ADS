@@ -156,3 +156,31 @@ export function qsDisplay(match: QsMatch | undefined): string {
 	   // If the university has a confirmed ranking, display the ranking as usual.
 	   return `${match.status === 'parent_institution' ? 'Parent institution · ' : ''}QS ${match.rank}`;
 }
+
+
+export type SimilarUniversity = {
+  slug: string;
+  name: string;
+  city: string;
+  country: string;
+  score: number;
+  comparedWeight: number;
+  reasons: string[];
+};
+
+// Get similar universities from the backend.
+export async function loadSimilarUniversities(
+  slug: string
+): Promise<SimilarUniversity[]> {
+  const url =
+    `/api/universities/${encodeURIComponent(slug)}/similar`;
+
+  const response = await fetch(url);
+
+  if (!response.ok) {
+    throw new Error('Could not load similar universities');
+  }
+
+  const data = await response.json();
+  return data.recommendations;
+}
