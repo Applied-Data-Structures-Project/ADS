@@ -6,11 +6,14 @@
   import { catalog } from '#lib/explore/catalog.svelte.ts';
   import { eligibilityBadgeClass, evaluateUniversityEligibility } from '#lib/explore/eligibility.ts';
   import { daysLeft, demoMetrics, formatDeadline, formatUsd, SAMPLE_METRICS_NOTE } from '#lib/explore/metrics.ts';
-  import { rememberUniversity, shown, textList, statusLabel, loadQsRankings, qsDisplay, type QsMatches, type UniversityRecord } from '#lib/explore/universities.ts';
+  import { rememberUniversity, shown, textList, statusLabel, loadQsRankings, qsDisplay, loadSimilarUniversities, type QsMatches, type UniversityRecord, type SimilarUniversity } from '#lib/explore/universities.ts';
   import { discovery } from '#lib/student/discovery.svelte.ts';
   import { store } from '#lib/student/store.svelte.ts';
 
   let uni = $state<UniversityRecord | null>(null);
+  let similar = $state<SimilarUniversity[]>([]);
+  let similarLoading = $state(false);
+  let similarError = $state('');
   let rankings = $state<QsMatches>({});
   let loading = $state(true);
   let error = $state('');
@@ -55,15 +58,70 @@
     }
   }
 
-  onMount(async () => {
-    try {
-      const [, qs] = await Promise.all([catalog.load(), loadQsRankings()]);
-      rankings = qs;
-      uni = catalog.bySlug(page.params.slug ?? '') ?? null;
-      if (uni) rememberUniversity(uni.slug);
-    } catch (err) { error = err instanceof Error ? err.message : 'Unable to load university'; }
-    finally { loading = false; }
-  });
+ 
+onMount(async () => {
+  try {
+    const [, qs] = await Promise.all([
+      catalog.load(),
+      loadQsRankings()
+    ]);
+
+    rankings = qs;
+  } catch (err) {
+    error = err instanceof Error
+      ? err.message
+      : 'Unable to load university';
+  } finally {
+    loading = false;
+  }
+});
+
+
+
+$effect(() => {
+  const slug = page.params.slug ?? '';
+
+  if (catalog.status !== 'ready') return;
+
+  const selected = catalog.bySlug(slug) ?? null;
+
+  uni = selected;
+  similar = [];
+  similarError = '';
+
+  if (!selected) {
+    similarLoading = false;
+    return;
+  }
+
+  rememberUniversity(slug);
+  similarLoading = true;
+
+  let cancelled = false;
+
+  loadSimilarUniversities(slug)
+    .then((results) => {
+      if (!cancelled) {
+        similar = results;
+      }
+    })
+    .catch(() => {
+      if (!cancelled) {
+        similarError = 'Could not load suggestions';
+      }
+    })
+    .finally(() => {
+      if (!cancelled) {
+        similarLoading = false;
+      }
+    });
+
+  return () => {
+    cancelled = true;
+  };
+});
+
+
 </script>
 
 <svelte:head><title>{uni?.official_name.value ?? 'University Details'} · AUC Exchange</title></svelte:head>
@@ -151,6 +209,64 @@
         {/if}
       </div>
       <aside class="space-y-4">
+
+<section class="rounded-2xl border border-[#c6c6cd]/50 bg-white p-5 space-y-4">
+
+  <h2 class="text-lg font-bold">
+    Universities Like This One
+  </h2>
+
+  <p class="text-sm text-gray-500">
+    Explore universities with similar exchange opportunities.
+  </p>
+
+  {#if similarLoading}
+    <p>Finding similar universities...</p>
+
+  {:else if similarError}
+    <p class="text-red-600">{similarError}</p>
+
+  {:else if similar.length === 0}
+    <p>No similar universities found.</p>
+
+  {:else}
+    {#each similar as rec (rec.slug)}
+      <a
+        href={`/explore/university/${encodeURIComponent(rec.slug)}`}
+        class="block rounded-xl border p-3 hover:bg-blue-50"
+      >
+        <div class="flex justify-between gap-3">
+          <div>
+            <h3 class="font-semibold">{rec.name}</h3>
+            <p class="text-sm text-gray-500">
+              {rec.city}, {rec.country}
+            </p>
+          </div>
+
+          <span class="font-bold text-blue-700">
+            {Math.round(rec.score)}%
+          </span>
+        </div>
+
+        <p class="mt-2 text-sm text-gray-500">
+          {rec.reasons.slice(0, 2).join(' · ')}
+        </p>
+
+        {#if rec.comparedWeight < 70}
+          <p class="mt-1 text-xs text-amber-700">
+            Limited comparable information
+          </p>
+        {/if}
+      </a>
+    {/each}
+  {/if}
+
+  <p class="text-xs text-gray-500">
+    Similarity does not guarantee exchange eligibility.
+  </p>
+
+</section>
+
         {#if eligibility}
           <section class="rounded-2xl border border-[#c6c6cd]/50 bg-white p-5 space-y-3">
             <div class="flex items-center justify-between gap-2">
