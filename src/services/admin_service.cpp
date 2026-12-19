@@ -1,3 +1,7 @@
+// admin_service.cpp
+// Core IPSO Admin service coordinating partner catalogs, applicant reviews, matching simulations,
+// saved run snapshots/diffs, finalized placement locks, and demo cohort seeding.
+
 #include "services/admin_service.hpp"
 
 #include <cctype>
@@ -653,11 +657,12 @@ AdminOverviewStats AdminService::getOverviewStats(const string &cycle) const
             stats.demoApplicantCount++;
         if (!r.prior)
             stats.firstTimeAbroadCount++;
-        if (r.gpa < 2.8)
+        double minGpa = (r.level == "GR") ? 3.2 : 2.8;
+        if (r.gpa < minGpa)
             stats.lowGpaFlaggedCount++;
         if (r.flagged)
             stats.flaggedCount++;
-        if (r.status != "Draft" && r.status != "Ineligible" && r.gpa >= 2.8 &&
+        if (r.status != "Draft" && r.status != "Ineligible" && r.gpa >= minGpa &&
             (r.eligibilityReason.empty() || !r.eligibilitySaved))
             stats.eligibleCount++;
     }
@@ -693,6 +698,29 @@ AdminOverviewStats AdminService::getOverviewStats(const string &cycle) const
     {
         Vector<AdminUniversity> adminUnis = buildAdminUniversities();
         Vector<AdminSeatCount> seatCounts = buildSeatCounts();
+        HashMap<string, int> lockedPerUni(16);
+        for (int s = 0; s < adminStudents.size(); ++s)
+        {
+            if (const AdminFinalizedPlacement *fp = findFinalized(cycle, rows[sourceIdx[s]].studentEmail))
+                lockedPerUni[fp->universitySlug]++;
+        }
+        lockedPerUni.forEach([&](const string &slug, const int &needed) {
+            for (int u = 0; u < seatCounts.size(); ++u)
+            {
+                if (seatCounts[u].slug == slug)
+                {
+                    if (seatCounts[u].seats < needed) seatCounts[u].seats = needed;
+                    return;
+                }
+            }
+            if (DEFAULT_SEATS_PER_UNIVERSITY < needed)
+            {
+                AdminSeatCount c;
+                c.slug = slug;
+                c.seats = needed;
+                seatCounts.push_back(c);
+            }
+        });
         ScoringWeights defaultW;
         defaultW.preference = 0.65;
         defaultW.gpa = 0.45;
@@ -702,7 +730,11 @@ AdminOverviewStats AdminService::getOverviewStats(const string &cycle) const
         for (int s = 0; s < adminStudents.size(); ++s)
         {
             if (const AdminFinalizedPlacement *fp = findFinalized(cycle, rows[sourceIdx[s]].studentEmail))
-                alloc.lockPlacement(s, fp->universitySlug, fp->score, fp->seatLabel);
+            {
+                if (!alloc.lockPlacement(s, fp->universitySlug, fp->score, fp->seatLabel))
+                    std::fprintf(stderr, "Warning: could not lock finalized placement for %s at %s\n",
+                                 rows[sourceIdx[s]].studentEmail.c_str(), fp->universitySlug.c_str());
+            }
         }
         AdminMatchResult hk = alloc.runMostPlaced();
         if (hk.valid)
@@ -913,7 +945,9 @@ Vector<AdminApplicationRow> AdminService::listApplications(const AdminApplicatio
     for (int i = 0; i < all.size(); ++i)
     {
         const AdminApplicationRow &s = all[i];
-        if (filter.cohort == "eligible" && (s.status == "Ineligible" || s.status == "Draft" || s.gpa < 2.8))
+        double minGpa = (s.level == "GR") ? 3.2 : 2.8;
+        if (filter.cohort == "eligible" &&
+            (s.status == "Ineligible" || s.status == "Draft" || !s.eligibilityReason.empty() || s.gpa < minGpa))
             continue;
         if (filter.cohort == "flagged" && !s.flagged)
             continue;
@@ -1184,14 +1218,40 @@ AdminSimulationResult AdminService::simulate(const AdminSimulationRequest &reque
     Vector<AdminSeatCount> seatCounts = buildSeatCounts();
     int defSeats = request.defaultSeats >= 0 ? request.defaultSeats : DEFAULT_SEATS_PER_UNIVERSITY;
 
-    // Count eligibility cohort (not Ineligible and >= 2.8)
+    // Count eligibility cohort (respecting GR 3.2 / UG 2.8 minimum and eligibilityReason)
     for (int s = 0; s < adminStudents.size(); ++s)
     {
         const AdminApplicationRow &src = allRows[sourceIdx[s]];
-        if (src.status != "Ineligible" && src.gpa >= 2.8 &&
+        double minGpa = (src.level == "GR") ? 3.2 : 2.8;
+        if (src.status != "Ineligible" && src.gpa >= minGpa &&
             (src.eligibilityReason.empty() || !src.eligibilitySaved))
             res.eligibleCount++;
     }
+
+    // Ensure every partner's effective seat count can hold its finalized locks for this cycle.
+    HashMap<string, int> lockedPerUni(16);
+    for (int s = 0; s < adminStudents.size(); ++s)
+    {
+        if (const AdminFinalizedPlacement *fp = findFinalized(request.cycle, allRows[sourceIdx[s]].studentEmail))
+            lockedPerUni[fp->universitySlug]++;
+    }
+    lockedPerUni.forEach([&](const string &slug, const int &needed) {
+        for (int u = 0; u < seatCounts.size(); ++u)
+        {
+            if (seatCounts[u].slug == slug)
+            {
+                if (seatCounts[u].seats < needed) seatCounts[u].seats = needed;
+                return;
+            }
+        }
+        if (defSeats < needed)
+        {
+            AdminSeatCount c;
+            c.slug = slug;
+            c.seats = needed;
+            seatCounts.push_back(c);
+        }
+    });
 
     AdminAllocator allocator(adminStudents, adminUnis, seatCounts, request.allowUnranked, effWeights, defSeats);
     if (!allocator.valid())
@@ -1205,7 +1265,14 @@ AdminSimulationResult AdminService::simulate(const AdminSimulationRequest &reque
     for (int s = 0; s < adminStudents.size(); ++s)
     {
         if (const AdminFinalizedPlacement *fp = findFinalized(request.cycle, allRows[sourceIdx[s]].studentEmail))
-            allocator.lockPlacement(s, fp->universitySlug, fp->score, fp->seatLabel);
+        {
+            if (!allocator.lockPlacement(s, fp->universitySlug, fp->score, fp->seatLabel))
+            {
+                res.error = "Could not lock finalized placement for " + allRows[sourceIdx[s]].studentEmail +
+                            " at " + fp->universitySlug + ".";
+                return res;
+            }
+        }
     }
 
     auto tStart = std::chrono::steady_clock::now();
@@ -2031,8 +2098,10 @@ bool AdminService::seedDemoCohort(const string &now, int &seededCountOut, string
             gpa = (isGr ? 3.20 : 2.82) + rng.unit() * 0.85;
         else
             gpa = 3.70 + rng.unit() * 0.30;
-        // Round to 2 decimal places
+        // Round to 2 decimal places and clamp to the valid 4.00 scale
         gpa = static_cast<int>(gpa * 100.0 + 0.5) / 100.0;
+        if (gpa > 4.0)
+            gpa = 4.0;
 
         int credits = isGr ? rng.range(9, 33) : rng.range(30, 114);
         bool majorDeclared = isGr ? true : (rng.range(1, 100) > 3);
@@ -2242,11 +2311,12 @@ bool AdminService::seedDemoCohort(const string &now, int &seededCountOut, string
         return false;
     }
 
-    // Refresh reviews HashMap
+    // Refresh reviews HashMap and finalized placements so no ghost locks remain after re-seeding
     Vector<AdminReviewRecord> revList = adminRepo.loadReviews();
     reviews = HashMap<string, AdminReviewRecord>(revList.size() * 2 + 16);
     for (int i = 0; i < revList.size(); ++i)
         reviews.insert(revList[i].studentEmail, revList[i]);
+    finalizedPlacements = adminRepo.loadFinalizedPlacements();
 
     seededCountOut = DEMO_COUNT;
     return true;

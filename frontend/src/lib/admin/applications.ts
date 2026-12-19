@@ -75,9 +75,13 @@ export function filterApplications(
 	const maxG = Number.isFinite(f.gpaMax) ? f.gpaMax : 4;
 
 	return applications.filter((s) => {
+		const minGpa = s.level === 'GR' ? 3.2 : 2.8;
 		if (
 			f.studentTab === 'eligible' &&
-			(s.status === 'Ineligible' || s.status === 'Draft' || s.gpa < 2.8)
+			(s.status === 'Ineligible' ||
+				s.status === 'Draft' ||
+				Boolean(s.eligibilityReason) ||
+				s.gpa < minGpa)
 		) {
 			return false;
 		}
@@ -141,22 +145,24 @@ export function clampStatementScore(value: number): number {
 }
 
 export function buildEligibilityChecks(student: AdminApplicationDetail): EligibilityCheckItem[] {
+	const minGpa = student.level === 'GR' ? 3.2 : 2.8;
+	const minGpaLabel = minGpa.toFixed(2);
 	const gpaCheck: EligibilityCheckItem =
 		student.firstSemesterNoGpa && student.gpa === 0
 			? {
-					label: 'Cumulative GPA (≥ 2.80)',
+					label: `Cumulative GPA (≥ ${minGpaLabel})`,
 					detail: 'First semester · no GPA yet',
 					state: 'neutral'
 				}
-			: student.gpa >= 2.8
+			: student.gpa >= minGpa
 				? {
-						label: 'Cumulative GPA (≥ 2.80)',
+						label: `Cumulative GPA (≥ ${minGpaLabel})`,
 						detail: `${student.gpa.toFixed(2)} · Meets minimum`,
 						state: 'pass'
 					}
 				: {
-						label: 'Cumulative GPA (≥ 2.80)',
-						detail: `${student.gpa.toFixed(2)} · Below 2.80 minimum`,
+						label: `Cumulative GPA (≥ ${minGpaLabel})`,
+						detail: `${student.gpa.toFixed(2)} · Below ${minGpaLabel} minimum`,
 						state: 'fail'
 					};
 

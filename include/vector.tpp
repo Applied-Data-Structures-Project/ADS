@@ -7,16 +7,22 @@ template <class T>
 Vector<T>::Vector() : arr(nullptr), s(0), c(0) {}
 
 template <class T>
-Vector<T>::Vector(int size) : s(size), c(size)
+Vector<T>::Vector(int size) : arr(nullptr), s(size), c(size)
 {
+    // Reject negative sizes to prevent nullptr + negative pointer UB and underflow writes.
+    if (size < 0)
+        throw std::invalid_argument("Vector size cannot be negative");
     arr = (c > 0) ? new T[c] : nullptr;
     for (int i = 0; i < s; ++i)
         arr[i] = T();
 }
 
 template <class T>
-Vector<T>::Vector(int size, const T &val) : s(size), c(size)
+Vector<T>::Vector(int size, const T &val) : arr(nullptr), s(size), c(size)
 {
+    // Reject negative sizes to prevent nullptr + negative pointer UB and underflow writes.
+    if (size < 0)
+        throw std::invalid_argument("Vector size cannot be negative");
     arr = (c > 0) ? new T[c] : nullptr;
     for (int i = 0; i < s; ++i)
         arr[i] = val;
@@ -28,6 +34,15 @@ Vector<T>::Vector(const Vector &other) : s(other.s), c(other.s)
     arr = (c > 0) ? new T[c] : nullptr;
     for (int i = 0; i < s; ++i)
         arr[i] = other.arr[i];
+}
+
+// Move constructor steals the buffer in O(1) so nested Vector reallocations do not deep copy.
+template <class T>
+Vector<T>::Vector(Vector &&other) noexcept : arr(other.arr), s(other.s), c(other.c)
+{
+    other.arr = nullptr;
+    other.s = 0;
+    other.c = 0;
 }
 
 template <class T>
@@ -50,12 +65,31 @@ Vector<T> &Vector<T>::operator=(const Vector &other)
 {
     if (this != &other)
     {
+        // Allocate and copy before deleting old arr so a failed allocation cannot leave a dangling pointer.
+        T *new_arr = (other.s > 0) ? new T[other.s] : nullptr;
+        for (int i = 0; i < other.s; ++i)
+            new_arr[i] = other.arr[i];
         delete[] arr;
+        arr = new_arr;
         s = other.s;
         c = other.s;
-        arr = (c > 0) ? new T[c] : nullptr;
-        for (int i = 0; i < s; ++i)
-            arr[i] = other.arr[i];
+    }
+    return *this;
+}
+
+// Move assignment transfers ownership in O(1) without deep copying.
+template <class T>
+Vector<T> &Vector<T>::operator=(Vector &&other) noexcept
+{
+    if (this != &other)
+    {
+        delete[] arr;
+        arr = other.arr;
+        s = other.s;
+        c = other.c;
+        other.arr = nullptr;
+        other.s = 0;
+        other.c = 0;
     }
     return *this;
 }
@@ -118,6 +152,9 @@ void Vector<T>::reserve(const int &new_cap)
 template <class T>
 void Vector<T>::resize(const int &size)
 {
+    // Reject negative sizes so s never becomes negative.
+    if (size < 0)
+        throw std::invalid_argument("Vector size cannot be negative");
     if (size > c)
     {
         reserve(size);
@@ -134,19 +171,54 @@ void Vector<T>::push_back(const T &item)
 {
     if (s == c)
     {
+        // Guard against signed int overflow before doubling capacity.
+        if (c > std::numeric_limits<int>::max() / 2)
+            throw std::length_error("Vector capacity overflow");
+        // Copy item before reserve() frees arr so v.push_back(v[0]) is safe.
+        T copy = item;
         reserve(c == 0 ? 1 : c * 2);
+        arr[s++] = std::move(copy);
+        return;
     }
     arr[s++] = item;
+}
+
+// Move overload avoids copying rvalue elements into the Vector.
+template <class T>
+void Vector<T>::push_back(T &&item)
+{
+    if (s == c)
+    {
+        if (c > std::numeric_limits<int>::max() / 2)
+            throw std::length_error("Vector capacity overflow");
+        // Move item to a local temporary before reserve() frees arr (safe for aliasing).
+        T copy = std::move(item);
+        reserve(c == 0 ? 1 : c * 2);
+        arr[s++] = std::move(copy);
+        return;
+    }
+    arr[s++] = std::move(item);
 }
 
 template <class T>
 void Vector<T>::assign(const int &size, const T &val)
 {
+    // Reject negative sizes so s and c never become negative.
+    if (size < 0)
+        throw std::invalid_argument("Vector size cannot be negative");
     if (size > c)
     {
+        // Allocate and fill before deleting old arr so exceptions or aliased val cannot corrupt state.
+        T *new_arr = new T[size];
+        for (int i = 0; i < size; ++i)
+        {
+            new_arr[i] = val;
+        }
         delete[] arr;
+        arr = new_arr;
         c = size;
-        arr = new T[c];
+        s = size;
+        return;
     }
     s = size;
     for (int i = 0; i < s; ++i)

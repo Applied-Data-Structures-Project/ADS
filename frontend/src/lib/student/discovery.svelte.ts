@@ -376,29 +376,6 @@ class DiscoveryStore {
 		this.persist();
 	}
 
-	notify(message: string): void {
-		const trimmed = message.trim();
-		if (!trimmed) return;
-		const id = Math.max(0, ...this.notifications.map((item) => item.id)) + 1;
-		this.notifications = [
-			...this.notifications,
-			{ id, message: trimmed, createdAt: new Date().toISOString(), read: false }
-		];
-		this.persist();
-
-		void callServer<ServerNotificationsResponse>('POST', '/api/notifications', { message: trimmed })
-			.then((res) => {
-				if (Array.isArray(res.notifications)) {
-					this.notifications = res.notifications;
-					this.serverConnected = true;
-					this.persist();
-				}
-			})
-			.catch(() => {
-				// Keep optimistic local notification when offline.
-			});
-	}
-
 	markAllRead(): void {
 		const before = this.notifications;
 		this.notifications = this.notifications.map((item) => ({ ...item, read: true }));

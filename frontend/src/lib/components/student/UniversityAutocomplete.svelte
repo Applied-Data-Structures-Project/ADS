@@ -165,7 +165,6 @@
           <span class="shrink-0 rounded-md bg-[#eff4ff] px-2 py-0.5 text-[10px] font-bold text-[#515f74]">{fieldLabel[s.matchedOn]}</span>
         </button>
       {/each}
-      <div class="px-4 py-1.5 text-[10px] text-[#78869a] border-t border-[#c6c6cd]/40">Suggestions from our C++ Trie</div>
     </div>
   {/if}
 </div>

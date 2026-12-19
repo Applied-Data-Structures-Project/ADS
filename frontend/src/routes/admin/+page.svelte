@@ -51,7 +51,6 @@
 	import MatchingResultsSection, {
 		type MatchResultTab,
 	} from "#lib/components/admin/MatchingResultsSection.svelte";
-	import PartnerDossierDrawer from "#lib/components/admin/PartnerDossierDrawer.svelte";
 	import PublishConfirmModal from "#lib/components/admin/PublishConfirmModal.svelte";
 	import QuickGuideDrawer from "#lib/components/admin/QuickGuideDrawer.svelte";
 	import SaveSnapshotPopover from "#lib/components/admin/SaveSnapshotPopover.svelte";
@@ -147,8 +146,6 @@
 		knownMinGpaCount: 0,
 	});
 	let savingSeatSlug = $state<string | null>(null);
-	let inspectedPartner = $state<AdminPartnerDetail | null>(null);
-	let loadingPartner = $state(false);
 	let qsRankings = $state<QsMatches>({});
 	let universityMedia = $state<UniversityMediaMap>({});
 	let viewingPartnerSlug = $state<string | null>(null);
@@ -354,8 +351,6 @@
 		returnStack = returnStack.slice(0, -1);
 
 		if (entry.studentEmail) {
-			inspectedPartner = null;
-			loadingPartner = false;
 			viewingPartnerSlug = null;
 			viewingPartnerDetail = null;
 			loadingViewingPartner = false;
@@ -371,19 +366,17 @@
 			if (entry.matchPartnerSlug !== undefined)
 				matchPartnerSlug = entry.matchPartnerSlug;
 			if (entry.matchPage !== undefined) matchPage = entry.matchPage;
-			await inspectPartnerDossier(entry.partnerSlug);
+			await openPartnerPage(entry.partnerSlug);
 			return;
 		}
 		if (entry.diffPair) {
 			closeStudentPortfolio();
-			inspectedPartner = null;
 			activePage = entry.page;
 			await openDiffComparison(entry.diffPair.a, entry.diffPair.b);
 			return;
 		}
 
 		closeStudentPortfolio();
-		inspectedPartner = null;
 		viewingPartnerSlug = null;
 		viewingPartnerDetail = null;
 		loadingViewingPartner = false;
@@ -557,8 +550,6 @@
 			page: "applications",
 			studentEmail: viewingStudentEmail ?? undefined,
 		});
-		inspectedPartner = null;
-		loadingPartner = false;
 		activePage = "universities";
 		await openPartnerPage(slug);
 	}
@@ -573,8 +564,6 @@
 			matchPartnerSlug,
 			matchPage,
 		});
-		inspectedPartner = null;
-		loadingPartner = false;
 		activePage = "universities";
 		await openPartnerPage(slug);
 	}
@@ -611,18 +600,6 @@
 	}
 
 	// ---- View 3: Partner Universities dossier & seat quotas ----
-	async function inspectPartnerDossier(slug: string) {
-		loadingPartner = true;
-		inspectedPartner = null;
-		try {
-			inspectedPartner = await adminApi.getUniversityDetail(slug);
-		} catch (e) {
-			showToast(msgOf(e));
-		} finally {
-			loadingPartner = false;
-		}
-	}
-
 	async function openPartnerPage(slug: string) {
 		viewingPartnerSlug = slug;
 		viewingPartnerDetail = null;
@@ -651,13 +628,6 @@
 		try {
 			const updated = await adminApi.setUniversitySeats(slug, clamped);
 			partners = partners.map((p) => (p.slug === slug ? updated : p));
-			if (inspectedPartner && inspectedPartner.slug === slug) {
-				inspectedPartner = {
-					...inspectedPartner,
-					seats: updated.seats,
-					seatsAssumed: updated.seatsAssumed,
-				};
-			}
 			if (viewingPartnerDetail && viewingPartnerDetail.slug === slug) {
 				viewingPartnerDetail = {
 					...viewingPartnerDetail,
@@ -685,10 +655,10 @@
 	let pendingSimPromise: Promise<AdminSimulationResult | null> | null = null;
 
 	function strategyLabel(mode: AllocationStrategy): string {
-		if (mode === "best_fit") return "Cardinality + Best Fit (Hungarian)";
-		if (mode === "highest_score") return "Pure Max Score (Hungarian)";
-		if (mode === "most_placed") return "Max Placed Only (Hopcroft–Karp)";
-		return "Ranked Shortlists (Heap)";
+		if (mode === "best_fit") return "Maximum Placed + Best Fit";
+		if (mode === "highest_score") return "Highest Total Score";
+		if (mode === "most_placed") return "Maximum Placed Only";
+		return "Ranked Shortlists";
 	}
 
 	function resetMatchResultsFilters(tab?: MatchResultTab) {
@@ -758,7 +728,7 @@
 	): Promise<AdminSimulationResult | null> {
 		if (overview.totalApplicants === 0) {
 			showToast(
-				"No applicants in SQLite yet. Load demo applicants or await student submissions.",
+				"No applicants found yet. Load sample applicants or wait for student submissions.",
 			);
 			return null;
 		}
@@ -996,7 +966,7 @@
 		try {
 			const title =
 				runTitleDraft.trim() ||
-				`${strategyLabel(weights.mode)} · λ=${weights.pref.toFixed(2)}`;
+				`${strategyLabel(weights.mode)} · Pref ${Math.round(weights.pref * 100)}%`;
 			const created = await adminApi.saveRun({
 				title,
 				cycle: selectedCycle,
@@ -1008,13 +978,26 @@
 			if (simulation && simulation.mode === created.mode) {
 				simulation = {
 					...simulation,
+					cycle: created.cycle,
+					allowUnranked: created.allowUnranked,
+					weights: { ...created.weights },
+					placed: created.placed,
+					eligibleCount: created.eligibleCount,
+					unplacedCount: created.unplaced.length,
+					hkMax: created.hkMax,
+					firstChoiceCount: created.firstChoiceCount,
+					secondChoiceCount: created.secondChoiceCount,
+					thirdChoiceCount: created.thirdChoiceCount,
+					unrankedCount: created.unrankedCount,
+					firstChoicePct: created.firstChoicePct,
+					avgWeight: created.avgScore,
 					placements: created.placements,
 					unplaced: created.unplaced,
 					universityFills:
 						created.universityFills ?? simulation.universityFills,
 				};
 			}
-			showToast(`${created.runCode} saved to SQLite Run History.`);
+			showToast(`${created.runCode} saved to Run History.`);
 		} catch (e) {
 			showToast(msgOf(e));
 		} finally {
@@ -1046,9 +1029,7 @@
 			const published = await adminApi.publishRun(runId);
 			const runRes = await adminApi.getRuns();
 			savedRuns = runRes.runs;
-			if (loadedRunSummary && loadedRunSummary.id === published.id) {
-				loadedRunSummary = published;
-			}
+			loadedRunSummary = published;
 			showToast(
 				`${published.runCode} published! Matched students notified.`,
 			);
@@ -1104,7 +1085,22 @@
 					changes: [],
 				},
 			};
+			const cycleChanged = selectedCycle !== detail.cycle;
 			selectedCycle = detail.cycle;
+			if (cycleChanged) {
+				try {
+					const [ov, finRes] = await Promise.all([
+						adminApi.getOverview(detail.cycle),
+						adminApi.getFinalized(detail.cycle),
+					]);
+					overview = ov;
+					finalizedPlacements = finRes.finalized;
+					hasPendingLockChanges = false;
+				} catch (e) {
+					showToast(msgOf(e));
+				}
+			}
+			syncFinalizedIntoSimulation();
 			resetMatchResultsFilters();
 			matchTab = "matched";
 			matchPage = 1;
@@ -1513,18 +1509,21 @@
 		);
 	}
 
-	// ---- UI Helpers ----
-	function statusBadgeClass(status: string) {
-		if (status === "Verified") return "bg-[#f0fdf4] text-[#15803d]";
-		if (status === "Ineligible") return "bg-[#fef2f2] text-[#ba1a1a]";
-		if (status === "Draft") return "bg-[#eff4ff] text-[#515f74]";
-		return "bg-[#fffbeb] text-[#b45309]";
-	}
-
 	// Filtered & grouped matching results (pure TS helpers in matchingFilters.ts)
 	const hasPendingPolicyChanges = $derived(
 		simulation ? weightsDiffer(weights, simulation.weights) : false,
 	);
+
+	// Clear stale loadedRunSummary whenever policy weights or cycle diverge from the loaded run.
+	$effect(() => {
+		if (!loadedRunSummary) return;
+		if (
+			selectedCycle !== loadedRunSummary.cycle ||
+			weightsDiffer(weights, loadedRunSummary.weights)
+		) {
+			loadedRunSummary = null;
+		}
+	});
 
 	const finalizedByEmail = $derived.by(() => {
 		const map = new Map<string, AdminFinalizedPlacement>();
@@ -1659,10 +1658,6 @@
 			counts[p.universitySlug] = (counts[p.universitySlug] ?? 0) + 1;
 		}
 		return counts;
-	});
-	const inspectedPartnerPlacedCount = $derived.by(() => {
-		if (!inspectedPartner) return 0;
-		return placedCountBySlug[inspectedPartner.slug] ?? 0;
 	});
 
 	function handleWindowKeydown(e: KeyboardEvent) {
@@ -2153,7 +2148,7 @@
 		<main
 			class="min-h-[calc(100vh-4.5rem)] bg-canvas px-4 sm:px-6 lg:px-8 pb-8 pt-5 md:pt-6 max-w-[1440px]"
 		>
-			{#if pageReturnPoint && !inspectedPartner}
+			{#if pageReturnPoint}
 				<div
 					class="mb-4 px-4 py-2.5 rounded-xl bg-[#e5eeff] border border-[#c6c6cd]/50 flex items-center justify-between gap-2 shadow-sm"
 				>
@@ -2195,7 +2190,7 @@
 					class="mb-5 p-4 rounded-xl bg-[#fef2f2] border border-[#c6c6cd]/40 flex flex-wrap items-center justify-between gap-3"
 				>
 					<div class="text-xs sm:text-sm font-medium text-[#ba1a1a]">
-						Backend Connection Notice: {backendError}
+						Connection Notice: {backendError}
 					</div>
 					<button
 						type="button"
@@ -2307,7 +2302,8 @@
 							<button
 								type="button"
 								disabled={publishingRun ||
-									matchableApplicantsCount === 0}
+									matchableApplicantsCount === 0 ||
+									(!simulation && !loadedRunSummary)}
 								onclick={() =>
 									openPublishReview(loadedRunSummary?.id)}
 								class="focus-ring h-10 px-3.5 rounded-[8px] border border-navy text-navy hover:bg-navy hover:text-navy-ink text-[13px] font-semibold inline-flex items-center transition-[background-color,color] duration-150 whitespace-nowrap cursor-pointer disabled:opacity-45"
@@ -2623,41 +2619,6 @@
 			</button>
 		{/each}
 	</nav>
-
-	<!-- CENTERED PARTNER UNIVERSITY DOSSIER MODAL -->
-	<PartnerDossierDrawer
-		partner={inspectedPartner}
-		loading={loadingPartner}
-		savingSeats={savingSeatSlug !== null}
-		placedCount={inspectedPartnerPlacedCount}
-		backLabel={modalReturnPoint?.label ?? null}
-		onBack={goBackOneStep}
-		onClose={() => {
-			inspectedPartner = null;
-			loadingPartner = false;
-			clearModalReturns();
-		}}
-		onAdjustSeats={updatePartnerSeatQuota}
-		onViewPlacedStudents={simulation && simulation.mode !== "shortlists"
-			? (slug) => {
-					if (inspectedPartner) {
-						pushReturnPoint({
-							label: `${inspectedPartner.shortName || inspectedPartner.officialName} Dossier`,
-							kind: "page",
-							page: activePage,
-							matchTab,
-							matchedLayout,
-							matchPartnerSlug,
-							matchPage,
-							partnerSlug: inspectedPartner.slug,
-						});
-					}
-					inspectedPartner = null;
-					loadingPartner = false;
-					jumpToPartnerMatched(slug, false);
-				}
-			: undefined}
-	/>
 
 	<!-- QUICK GUIDE FLOATING DRAWER -->
 	<QuickGuideDrawer

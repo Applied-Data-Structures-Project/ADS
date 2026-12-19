@@ -84,35 +84,6 @@ export async function loadUniversities(): Promise<UniversityRecord[]> {
 
 
 
-/*Load one university using its unique slug.
- * For example, if the student opens Aarhus University, we request /api/universities/aarhus-university.
- * The C++ backend uses our custom HashMap to locate the university instead of searching the entire Vector.
- */
-
-export async function loadUniversity(slug: string): Promise<UniversityRecord> {
-
-	// Build the API URL using the university slug.
-	const url =
-	'/api/universities/'  + encodeURIComponent(slug);
-
-	// Request the university's details from the backend.
-	const response = await fetch(url);
-
-	// Check that the university was found.
-	if (!response.ok) {
-		throw new Error(
-			`Unable to load university (${response.status})`
-		);
-	}
-
-	// Read and return the university information.
-	const university: UniversityRecord = await response.json();
-
-	return university;
-}
-
-
-
 /** Keep only a handful of recently opened universities, locally in the browser. */
 const RECENT_KEY = 'auc-explore-recent-v1';
 export function recentSlugs(): string[] {

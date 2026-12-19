@@ -1,5 +1,9 @@
 #pragma once
 
+#include <stdexcept>
+#include <limits>
+#include <utility>
+
 // Circular-array queue (first in, first out).
 // push, pop, front, empty and size are O(1); push is O(1) amortized because
 // grow() doubles the array only when it is full.
@@ -15,9 +19,13 @@ private:
     void grow();   // doubles the array, keeping the items in order
 
 public:
-    Queue(int initialCapacity = 10);
+    // Made explicit so an int cannot accidentally convert to a Queue.
+    explicit Queue(int initialCapacity = 10);
     Queue(const Queue& other);
     Queue& operator=(const Queue& other);
+    // Added move operations so resizing/returning a Queue avoids deep copies.
+    Queue(Queue&& other) noexcept;
+    Queue& operator=(Queue&& other) noexcept;
     ~Queue();
 
     void push(const T& val);

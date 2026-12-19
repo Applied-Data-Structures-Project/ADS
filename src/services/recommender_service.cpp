@@ -115,9 +115,10 @@ int estimateSemesterCostUsd(const University& u) {
 
 // Broad discipline bucket matching so specialized agreements (e.g. Business, Economics,
 // Political Science, Journalism, Humanities, Law) match official AUC majors cleanly.
-bool matchesBucket(const string& text, const char* const* keywords, int count) {
+template <size_t N>
+bool matchesBucket(const string& text, const char* const (&keywords)[N]) {
     string low = toLower(text);
-    for (int i = 0; i < count; i++) {
+    for (size_t i = 0; i < N; i++) {
         if (low.find(keywords[i]) != string::npos) return true;
     }
     return false;
@@ -150,6 +151,7 @@ bool majorMatchesList(const string& studentMajor, const Vector<string>& eligible
         "robotics", "nanotechnology", "petroleum", "mechanical", "electronics",
         "construction", "environmental"
     };
+    static const char* kMedicine[] = {"medicine", "medical", "pre-med", "pharmacy", "dentistry"};
 
     for (int i = 0; i < eligibleList.size(); i++) {
         string entry = toLower(eligibleList[i]);
@@ -159,14 +161,15 @@ bool majorMatchesList(const string& studentMajor, const Vector<string>& eligible
         if (entry.size() >= 3 && (containsCI(studentMajor, entry) || containsCI(entry, studentMajor))) {
             return true;
         }
-        // Bucket checks
-        if (matchesBucket(entry, kBusiness, 14) && matchesBucket(studentMajor, kBusiness, 14)) return true;
-        if (matchesBucket(entry, kEcon, 1) && matchesBucket(studentMajor, kEcon, 1)) return true;
-        if (matchesBucket(entry, kPoli, 12) && matchesBucket(studentMajor, kPoli, 12)) return true;
-        if (matchesBucket(entry, kMedia, 7) && matchesBucket(studentMajor, kMedia, 7)) return true;
-        if (matchesBucket(entry, kHumanities, 20) && matchesBucket(studentMajor, kHumanities, 20)) return true;
-        if (matchesBucket(entry, kLaw, 3) && matchesBucket(studentMajor, kLaw, 3)) return true;
-        if (matchesBucket(entry, kEngineering, 12) && matchesBucket(studentMajor, kEngineering, 12)) return true;
+        // Bucket checks (sizes deduced automatically so entries like "tesol" are never skipped)
+        if (matchesBucket(entry, kBusiness) && matchesBucket(studentMajor, kBusiness)) return true;
+        if (matchesBucket(entry, kEcon) && matchesBucket(studentMajor, kEcon)) return true;
+        if (matchesBucket(entry, kPoli) && matchesBucket(studentMajor, kPoli)) return true;
+        if (matchesBucket(entry, kMedia) && matchesBucket(studentMajor, kMedia)) return true;
+        if (matchesBucket(entry, kHumanities) && matchesBucket(studentMajor, kHumanities)) return true;
+        if (matchesBucket(entry, kLaw) && matchesBucket(studentMajor, kLaw)) return true;
+        if (matchesBucket(entry, kEngineering) && matchesBucket(studentMajor, kEngineering)) return true;
+        if (matchesBucket(entry, kMedicine) && matchesBucket(studentMajor, kMedicine)) return true;
     }
     return false;
 }
@@ -187,7 +190,9 @@ bool isMajorExcluded(const string& studentMajor, const string& studentLevel,
             low.find("law") == string::npos) {
             continue;
         }
-        if (containsCI(studentMajor, "law") && low.find("law") != string::npos) {
+        Vector<string> singleExclusion;
+        singleExclusion.push_back(excludedList[i]);
+        if (majorMatchesList(studentMajor, singleExclusion)) {
             matchedEntry = excludedList[i];
             return true;
         }

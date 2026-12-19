@@ -9,7 +9,7 @@
 // notification state is frontend-only for now (see discovery.svelte.ts); the application and
 // letters above are server-backed.
 
-import { DEMO_DOCTOR, DEMO_STUDENT, DOCUMENTS, RULES } from './mocks.ts';
+import { DOCUMENTS, RULES } from './mocks.ts';
 import {
 	evaluateEligibility,
 	readEligibility,
@@ -173,11 +173,23 @@ export interface MissingItem {
 
 const budgetKey = (accountId: string) => `auc-budget-v1:${accountId}`;
 
+function emptyStudentProfile(email = '', name = ''): StudentProfile {
+	return {
+		email,
+		name,
+		role: 'student',
+		level: 'UG',
+		major: '',
+		declared: false,
+		credits: 0,
+		gpa: 0,
+		aucId: ''
+	};
+}
+
 class StudentStore {
-	// ---- From G2 (read-only here) ------------------------------------------
-	/** TODO: replace with the logged-in user from Muhammad's GET /api/me. */
-	user = $state<StudentProfile | null>({ ...DEMO_STUDENT });
-	doctor = $state<StudentProfile>({ ...DEMO_DOCTOR });
+	// Populated from GET /api/me after sign-in (starts null so demo PII never leaks).
+	user = $state<StudentProfile | null>(null);
 
 	// ---- Application + letters (G3), filled from the server ------------------
 	application = $state<Application>(emptyApplication(''));
@@ -355,12 +367,12 @@ class StudentStore {
 		displayName?: string
 	) {
 		auth.syncFromServerProfile(profile);
-		const fallbackName = displayName?.trim() || email.split('@')[0] || DEMO_STUDENT.name;
+		const fallbackName = displayName?.trim() || email.split('@')[0] || '';
 		if (!profile) {
 			this.eligibilityProfile = null;
 			this.user = {
-				...(this.user ?? DEMO_STUDENT),
-				email: email || DEMO_STUDENT.email,
+				...(this.user ?? emptyStudentProfile(email, fallbackName)),
+				email,
 				name: fallbackName
 			};
 			return;
@@ -388,9 +400,10 @@ class StudentStore {
 		}
 
 		this.user = {
-			...(this.user ?? DEMO_STUDENT),
-			email: profile.email || email || DEMO_STUDENT.email,
+			...(this.user ?? emptyStudentProfile(profile.email || email, fallbackName)),
+			email: profile.email || email,
 			name: profile.name || fallbackName,
+			aucId: profile.aucId || '',
 			level: profile.level === 'GR' ? 'GR' : 'UG',
 			major: profile.major || this.user?.major || '',
 			declared: profile.majorDeclared,
@@ -489,7 +502,7 @@ class StudentStore {
 	}
 
 	private applyEligibilityToUser(profile: EligibilityProfile) {
-		const base = this.user ?? DEMO_STUDENT;
+		const base = this.user ?? emptyStudentProfile();
 		this.user = {
 			...base,
 			level: profile.level === 'GR' ? 'GR' : 'UG',
@@ -577,9 +590,9 @@ class StudentStore {
 		return {
 			id: l.id,
 			studentEmail: l.studentEmail,
-			studentName: l.studentName ?? this.user?.name ?? '',
-			studentMajor: l.studentMajor ?? this.user?.major ?? '',
-			studentGpa: l.studentGpa ?? this.user?.gpa ?? 0,
+			studentName: l.studentName ?? '',
+			studentMajor: l.studentMajor ?? '',
+			studentGpa: l.studentGpa != null && l.studentGpa > 0 ? l.studentGpa : null,
 			doctorName: l.doctorName,
 			doctorEmail: l.doctorEmail,
 			status: l.status,

@@ -25,7 +25,7 @@ struct ApplicationRules {
     int goalsMaxWords = 500;
     int adaptMinWords = 300;
     int adaptMaxWords = 5000;
-    std::string deadline = "2026-11-30T15:00:00";   // same format as the dates we save
+    std::string deadline = "2027-06-30T15:00:00";   // extended for the upcoming cycle showcase
 };
 
 // What the eligibility check needs to know about a student (comes from the profile).

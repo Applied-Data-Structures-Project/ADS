@@ -90,7 +90,7 @@
 						</div>
 						<div>
 							<span class="text-[#515f74] block text-xs">GPA</span>
-							<span class="font-mono-num font-bold text-[#0b1c30]">{front.studentGpa.toFixed(2)}</span>
+							<span class="font-mono-num font-bold text-[#0b1c30]">{front.studentGpa != null && front.studentGpa > 0 ? front.studentGpa.toFixed(2) : '—'}</span>
 						</div>
 					</div>
 					<div class="space-y-1.5">

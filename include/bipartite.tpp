@@ -9,11 +9,10 @@ BipartiteGraph<T1,T2>::BipartiteGraph(): num_set1(0), num_set2(0){}
 template<class T1,class T2>
 void BipartiteGraph<T1, T2>::add_node_set1(T1 item){
     set1_ids[item] = num_set1;
-    if (num_set1 >= id_to_set1.size()) {
-        id_to_set1.resize(num_set1 + 1);
-    }
-    id_to_set1[num_set1++] = item;
-    adj_list.resize(num_set1);
+    // Use push_back (2x growth) instead of exact-size resize() to avoid O(N^2 + N*E) copying.
+    id_to_set1.push_back(item);
+    adj_list.push_back(Vector<Edge>());
+    num_set1++;
     // [CHANGE] New Set 1 vertex starts active (included in matching).
     active_set1.push_back(true);
 }
@@ -21,10 +20,9 @@ void BipartiteGraph<T1, T2>::add_node_set1(T1 item){
 template<class T1,class T2>
 void BipartiteGraph<T1, T2>::add_node_set2(T2 item){
     set2_ids[item] = num_set2;
-    if (num_set2 >= id_to_set2.size()) {
-        id_to_set2.resize(num_set2 + 1);
-    }
-    id_to_set2[num_set2++] = item;
+    // Use push_back (2x growth) instead of exact-size resize() to avoid O(N^2) copying.
+    id_to_set2.push_back(item);
+    num_set2++;
     // [CHANGE] New Set 2 vertex starts active (included in matching).
     active_set2.push_back(true);
 }
@@ -85,19 +83,23 @@ void BipartiteGraph<T1, T2>::clear_exclusions() {
 
 template<class T1,class T2>
 void BipartiteGraph<T1,T2>::add_edge(T1 set1_item, T2 set2_item, double weight){
-    int set1_id, set2_id;
-    try {
-        set1_id = set1_ids.at(set1_item);
-    } catch (const std::out_of_range& e) {
+    // Ignore NaN/Inf weights so they cannot poison costs or hang solve_hungarian().
+    if (!std::isfinite(weight)) return;
+
+    // Use get() instead of try/catch(out_of_range) for normal lookups (much faster, no exception spam).
+    int* existing1 = set1_ids.get(set1_item);
+    if (existing1 == nullptr) {
         add_node_set1(set1_item);
-        set1_id = set1_ids.at(set1_item);
+        existing1 = set1_ids.get(set1_item);
     }
-    try {
-        set2_id = set2_ids.at(set2_item);
-    } catch (const std::out_of_range& e) {
+    int set1_id = *existing1;
+
+    int* existing2 = set2_ids.get(set2_item);
+    if (existing2 == nullptr) {
         add_node_set2(set2_item);
-        set2_id = set2_ids.at(set2_item);
+        existing2 = set2_ids.get(set2_item);
     }
+    int set2_id = *existing2;
 
     adj_list[set1_id].push_back({set2_id, weight});
 }
@@ -245,14 +247,16 @@ void BipartiteGraph<T1, T2>::prepare_hungarian_matrix() {
     }
 
     // hungarian works on nxn matrix so we make dummy nodes to balance it
-    int K = std::max(active_u_ids.size(), active_v_ids.size());
+    // Replaced std::max with a simple ternary so <algorithm> is not needed.
+    int K = (active_u_ids.size() > active_v_ids.size()) ? active_u_ids.size() : active_v_ids.size();
 
     // hungarian views lower weight as better so we invert cost
     double max_weight = 0.0;
     for (int row = 0; row < active_u_ids.size(); ++row) {
         int orig_u = active_u_ids[row];
         for (const Edge& edge : adj_list[orig_u]) {
-            if (compact_v[edge.to] >= 0 && edge.weight > max_weight) {
+            // Skip non-finite weights so max_weight stays finite.
+            if (compact_v[edge.to] >= 0 && std::isfinite(edge.weight) && edge.weight > max_weight) {
                 max_weight = edge.weight;
             }
         }
@@ -264,8 +268,10 @@ void BipartiteGraph<T1, T2>::prepare_hungarian_matrix() {
         int orig_u = active_u_ids[row];
         for (const Edge& edge : adj_list[orig_u]) {
             int col = compact_v[edge.to];
-            if (col < 0) continue;
+            // Only keep strictly positive finite edges so zero-weight/non-finite edges stay unmatchable.
+            if (col < 0 || !std::isfinite(edge.weight) || edge.weight <= 0.0) continue;
             double inverted_cost = max_weight - edge.weight;
+            if (!std::isfinite(inverted_cost)) continue;
             // if more than one edge connects same 2 nodes we only consider lowest cost
             if (inverted_cost < cost_matrix[row][col]) {
                 cost_matrix[row][col] = inverted_cost;
@@ -316,6 +322,9 @@ void BipartiteGraph<T1, T2>::solve_hungarian() {
                     }
                 }
             }
+
+            // Guard against NaN/Inf leaving j1 == 0, which would otherwise loop forever.
+            if (j1 == 0) break;
 
             // create our 0s using the mins we calculated
             for (int j = 0; j <= K; ++j) {
@@ -558,9 +567,10 @@ Vector<Pair<T1, T2>> BipartiteGraph<T1, T2>::get_max_weight_matching() {
             int orig_u = active_u_ids[row];
             int orig_v = active_v_ids[matched_col];
             // if connection not in original then its dummy so disregard
+            // Only strictly positive finite edges count as real matches (matches test_admin_minimums contract).
             bool valid_edge = false;
             for (const Edge& edge : adj_list[orig_u]) {
-                if (edge.to == orig_v && edge.weight > 0.0) {
+                if (edge.to == orig_v && std::isfinite(edge.weight) && edge.weight > 0.0) {
                     valid_edge = true;
                     break;
                 }

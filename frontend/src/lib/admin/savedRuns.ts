@@ -23,21 +23,29 @@ export interface SavedRunsStats {
 }
 
 export function normalizeScoringDistribution(weights: WeightConfig): ScoringDistributionPct {
-	const prefW = Math.max(0, Number.isFinite(weights.pref) ? weights.pref : 0);
-	const gpaW = Math.max(0, Number.isFinite(weights.gpa) ? weights.gpa : 0);
-	const stmtW = Math.max(0, Number.isFinite(weights.llm) ? weights.llm : 0);
-	const eqW = Math.max(0, Number.isFinite(weights.equity) ? weights.equity : 0);
-	const total = prefW + gpaW + stmtW + eqW;
+	const raw = [
+		Math.max(0, Number.isFinite(weights.pref) ? weights.pref : 0),
+		Math.max(0, Number.isFinite(weights.gpa) ? weights.gpa : 0),
+		Math.max(0, Number.isFinite(weights.llm) ? weights.llm : 0),
+		Math.max(0, Number.isFinite(weights.equity) ? weights.equity : 0)
+	];
+	const total = raw.reduce((acc, v) => acc + v, 0);
 
 	if (total <= 0) {
 		return { pref: 25, gpa: 25, stmt: 25, eq: 25 };
 	}
 
-	const pref = Math.round((prefW / total) * 100);
-	const gpa = Math.round((gpaW / total) * 100);
-	const stmt = Math.round((stmtW / total) * 100);
-	const eq = Math.max(0, 100 - pref - gpa - stmt);
-	return { pref, gpa, stmt, eq };
+	// Largest-remainder rounding keeps zero weights at 0% and total strictly equal to 100%.
+	const exact = raw.map((v) => (v / total) * 100);
+	const floors = exact.map((v) => Math.floor(v));
+	const remainder = 100 - floors.reduce((acc, v) => acc + v, 0);
+	const order = exact
+		.map((val, idx) => ({ idx, frac: val - floors[idx], nonzero: raw[idx] > 0 }))
+		.sort((a, b) => Number(b.nonzero) - Number(a.nonzero) || b.frac - a.frac);
+	for (let i = 0; i < remainder; i++) {
+		floors[order[i % 4].idx]++;
+	}
+	return { pref: floors[0], gpa: floors[1], stmt: floors[2], eq: floors[3] };
 }
 
 export function computeSavedRunsStats(runs: AdminSavedRunSummary[]): SavedRunsStats {

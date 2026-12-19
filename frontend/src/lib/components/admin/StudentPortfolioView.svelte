@@ -432,7 +432,7 @@
 						<div class="rounded-xl p-4 bg-[var(--ds-bg-subtle)] border border-[var(--ds-border-hairline)]">
 							<div class="text-[13.5px] font-medium text-[var(--ds-ink-muted)]">Cumulative GPA</div>
 							<div
-								class="mt-1.5 text-2xl font-bold font-data {!student.firstSemesterNoGpa && student.gpa < 2.8
+								class="mt-1.5 text-2xl font-bold font-data {!student.firstSemesterNoGpa && student.gpa < (student.level === 'GR' ? 3.2 : 2.8)
 									? 'text-[var(--ds-status-critical)]'
 									: 'text-[var(--ds-ink-primary)]'}"
 							>

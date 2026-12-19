@@ -166,7 +166,7 @@
 				<tbody>
 					{#each COMPARE_ROWS as row (row.id)}
 						{@const values = columns.map((column) =>
-							row.value(column.record, column.metrics, budget)
+							row.value(column.record, column.metrics, budget, column.eligibility)
 						)}
 						{@const best = bestColumns(values, row.direction)}
 						<tr class="border-b border-[#c6c6cd]/25 last:border-0">
@@ -179,7 +179,7 @@
 							{#each columns as column, i (column.record.slug)}
 								<td class="px-4 py-3 align-top {best[i] ? 'bg-[#f0fdf4]' : ''}">
 									<span class="font-medium text-[#0b1c30]">
-										{row.format(column.record, column.metrics, budget)}
+										{row.format(column.record, column.metrics, budget, column.eligibility)}
 									</span>
 									{#if best[i]}
 										<span
@@ -204,7 +204,7 @@
 				Ask an advisor which to choose <Icon name="arrow-right" class="w-4 h-4" />
 			</a>
 			<span class="text-xs text-[#515f74]">
-				Sample values are seeded from a hash of each university's slug.
+				Sample values are shown where official partner figures are not available.
 			</span>
 		</div>
 	{/if}

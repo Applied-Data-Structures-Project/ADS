@@ -28,11 +28,12 @@
 #include <functional>
 #include <string>
 #include <stdexcept>
-using namespace std;
+#include <limits>
+// Removed "using namespace std;" so this header does not pollute every file that includes it.
 // Our hash formulas: turn a key into a big number. hash() then takes % capacity
 // to pick the bucket. Bodies are in hashmap.tpp.
 //   text keys:   polynomial hash, h = h * 31 + letter, for every letter
-//   number keys: the number itself
+//   number keys: integer bit-mix so strided/even keys spread across buckets
 //   other types: fall back to C++'s std::hash
 inline unsigned long hashKey(const std::string& key);
 inline unsigned long hashKey(int key);
@@ -42,12 +43,16 @@ unsigned long hashKey(const Key& key);
 template <typename Index,typename Value>
 class HashMap {
 public:
-    HashMap(int cap = 10);   // cap = starting number of boxes in the table
+    // Made explicit so an int cannot accidentally convert to a HashMap.
+    explicit HashMap(int cap = 10);   // cap = starting number of boxes in the table
     ~HashMap();              // frees all nodes and the table
 
 
     HashMap(const HashMap& other);
     HashMap& operator=(const HashMap& other);
+    // Added move operations so returning/resizing a HashMap avoids deep-copying all nodes.
+    HashMap(HashMap&& other) noexcept;
+    HashMap& operator=(HashMap&& other) noexcept;
     Value& operator[](const Index& key);
     const Value& operator[](const Index& key) const;
 

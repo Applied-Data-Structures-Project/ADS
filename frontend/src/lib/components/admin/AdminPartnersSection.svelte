@@ -360,7 +360,7 @@
 					</dl>
 
 					<p class="text-[11px] text-[#657087]">
-						Changes save to SQLite immediately and update matching seat capacity.
+						Changes save immediately and update matching seat capacity.
 					</p>
 
 					{#if canViewPlacedStudents && onViewPlacedStudents}
@@ -492,8 +492,8 @@
 					Manage seat capacity across every exchange destination.
 				</h2>
 				<p class="text-sm text-[#d0daea] leading-relaxed">
-					Seat changes persist directly to SQLite and immediately update Hopcroft–Karp and Hungarian
-					matching capacity. Open any card to inspect full eligibility, deadlines, and host logistics.
+					Seat changes save immediately and update matching seat capacity. Open any card to inspect
+					full eligibility, deadlines, and host logistics.
 				</p>
 				<div class="flex flex-wrap gap-2 pt-2 text-xs font-semibold font-mono-num">
 					<span class="rounded-lg bg-white/15 px-3 py-2">

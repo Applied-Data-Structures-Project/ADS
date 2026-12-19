@@ -304,21 +304,6 @@ class AuthStore {
 	rememberNext(next: string | null): void {
 		if (next) writeSession(NEXT_KEY, next);
 	}
-
-	/** A Graph token is not requested yet: it needs an API scope from AUC IT. */
-	async getToken(client?: PublicClientApplication): Promise<string | null> {
-		if (!this.account) return null;
-		try {
-			const instance = client ?? (await getMsal());
-			const result = await instance.acquireTokenSilent({
-				scopes: loginScopes,
-				account: this.account
-			});
-			return result.accessToken ?? null;
-		} catch {
-			return null;
-		}
-	}
 }
 
 /** One shared auth store for the whole app. */

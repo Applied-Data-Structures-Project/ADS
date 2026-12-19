@@ -1,3 +1,7 @@
+// admin_seats.cpp
+// Manages per-university seat counts and expands each university into numbered seat slots
+// for bipartite matching.
+
 #include "services/admin_seats.hpp"
 
 #include <stdexcept>

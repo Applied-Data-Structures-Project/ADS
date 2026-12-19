@@ -5,11 +5,15 @@
 
 template <typename T, typename Compare>
 void Heap<T, Compare>::grow() {
+    // Guard against signed int overflow before doubling capacity.
+    if (capacity > std::numeric_limits<int>::max() / 2) {
+        throw std::length_error("Heap capacity overflow");
+    }
     // make a bigger array, copy everything, delete the old one
     int newCapacity = capacity * 2;
     T* newItems = new T[newCapacity];
     for (int index = 0; index < count; index++) {
-        newItems[index] = items[index];
+        newItems[index] = std::move(items[index]);
     }
     delete[] items;
     items = newItems;
@@ -36,17 +40,18 @@ template <typename T, typename Compare>
 void Heap<T, Compare>::siftDown(int index) {
     // keep swapping with the stronger child while a child has higher priority
     while (true) {
-        int leftIndex = 2 * index + 1;
-        int rightIndex = 2 * index + 2;
+        // Use long long math so 2 * index + 1/+2 cannot overflow int on huge heaps.
+        long long leftLL = 2LL * index + 1LL;
+        long long rightLL = leftLL + 1LL;
         int bestIndex = index;
 
         // check the left child (only if it exists)
-        if (leftIndex < count && higherPriority(items[leftIndex], items[bestIndex])) {
-            bestIndex = leftIndex;
+        if (leftLL < count && higherPriority(items[leftLL], items[bestIndex])) {
+            bestIndex = static_cast<int>(leftLL);
         }
         // check the right child (only if it exists)
-        if (rightIndex < count && higherPriority(items[rightIndex], items[bestIndex])) {
-            bestIndex = rightIndex;
+        if (rightLL < count && higherPriority(items[rightLL], items[bestIndex])) {
+            bestIndex = static_cast<int>(rightLL);
         }
         // no child is better so the item is in the right place
         if (bestIndex == index) {
@@ -87,14 +92,42 @@ template <typename T, typename Compare>
 Heap<T, Compare>& Heap<T, Compare>::operator=(const Heap& other) {
     // assignment: skip if it is the same heap otherwise copy like above
     if (this != &other) {
+        // Allocate and copy before deleting old items so a failed allocation leaves this heap valid.
+        T* newItems = new T[other.capacity];
+        for (int index = 0; index < other.count; index++) {
+            newItems[index] = other.items[index];
+        }
         delete[] items;
+        items = newItems;
         capacity = other.capacity;
         count = other.count;
         higherPriority = other.higherPriority;
-        items = new T[capacity];
-        for (int index = 0; index < count; index++) {
-            items[index] = other.items[index];
-        }
+    }
+    return *this;
+}
+
+// Move constructor steals the buffer in O(1) and leaves other safe to destroy.
+template <typename T, typename Compare>
+Heap<T, Compare>::Heap(Heap&& other) noexcept
+    : items(other.items), count(other.count), capacity(other.capacity),
+      higherPriority(std::move(other.higherPriority)) {
+    other.items = nullptr;
+    other.count = 0;
+    other.capacity = 0;
+}
+
+// Move assignment transfers ownership in O(1) without deep copying.
+template <typename T, typename Compare>
+Heap<T, Compare>& Heap<T, Compare>::operator=(Heap&& other) noexcept {
+    if (this != &other) {
+        delete[] items;
+        items = other.items;
+        count = other.count;
+        capacity = other.capacity;
+        higherPriority = std::move(other.higherPriority);
+        other.items = nullptr;
+        other.count = 0;
+        other.capacity = 0;
     }
     return *this;
 }
@@ -118,10 +151,14 @@ template <typename T, typename Compare>
 void Heap<T, Compare>::push(const T& item) {
     // make room if the array is full
     if (count == capacity) {
+        // Copy item first so pushing a reference into this heap cannot read freed memory after grow().
+        T copy = item;
         grow();
+        items[count] = std::move(copy);
+    } else {
+        // put the item at the end then move it up to its place
+        items[count] = item;
     }
-    // put the item at the end then move it up to its place
-    items[count] = item;
     siftUp(count);
     count++;
 }
@@ -147,8 +184,14 @@ bool Heap<T, Compare>::pop(T& result) {
     result = items[0];
     // move the last item to the top then move it down to its place
     count--;
-    items[0] = items[count];
-    siftDown(0);
+    // Avoid self-assignment when popping the final element and clear the vacated slot.
+    if (count > 0) {
+        items[0] = std::move(items[count]);
+        items[count] = T();
+        siftDown(0);
+    } else {
+        items[0] = T();
+    }
     return true;
 }
 
@@ -194,17 +237,23 @@ bool Heap<T, Compare>::removeAt(int index) {
 
 template <typename T, typename Compare>
 void Heap<T, Compare>::buildFromArray(const T* array, int length) {
-    // throw away the old content and allocate a new array
-    delete[] items;
-    capacity = length;
-    if (capacity < 1) {
-        capacity = 1;
+    // Reject negative lengths or a null array when length > 0 to avoid corruption/crash.
+    if (length < 0) {
+        throw std::invalid_argument("Heap buildFromArray length cannot be negative");
     }
-    items = new T[capacity];
-    count = length;
+    if (length > 0 && array == nullptr) {
+        throw std::invalid_argument("Heap buildFromArray array cannot be null");
+    }
+    // Allocate and copy BEFORE deleting old items (safe against exceptions and aliasing).
+    int newCapacity = (length < 1) ? 1 : length;
+    T* newItems = new T[newCapacity];
     for (int index = 0; index < length; index++) {
-        items[index] = array[index];
+        newItems[index] = array[index];
     }
+    delete[] items;
+    items = newItems;
+    capacity = newCapacity;
+    count = length;
     // fix the heap from the last parent up to the root
     for (int index = count / 2 - 1; index >= 0; index--) {
         siftDown(index);

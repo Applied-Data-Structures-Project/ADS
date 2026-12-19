@@ -175,7 +175,7 @@
 					</h1>
 					<p class="text-sm text-[#515f74] leading-relaxed max-w-lg">
 						{#if auth.demoEnabled}
-							Enter your student details to set up your demo profile — this is saved to the backend and pre-fills your portal.
+							Enter your student details to set up your demo profile — this saves to your account and pre-fills your portal.
 						{:else}
 							Microsoft gave us your name and AUC email. Add the academic details the exchange
 							application needs — you only do this once.

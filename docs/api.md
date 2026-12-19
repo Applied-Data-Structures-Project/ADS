@@ -1,29 +1,32 @@
-# API: Group 3 (application, letters, doctor)
+# API Reference — AUC Exchange Matcher
 
-The C++ server (Crow) listens on `http://localhost:18080`. In development the Svelte app calls
-`/api/...` and Vite forwards it there.
+The C++ server (Crow) listens on `http://localhost:18080`. In development the SvelteKit app calls
+`/api/...` and Vite forwards backend routes there, while handling AI coach, Banner equivalency, and
+internal SMTP relay routes inside SvelteKit.
 
-**Who is calling:** every request sends the signed-in AUC email in a header:
+**Who is calling:** authenticated endpoints expect the signed-in AUC email in a header:
 
 ```
 X-User-Email: salma@aucegypt.edu
 ```
 
-Without it (or with a non-`@aucegypt.edu` address) the answer is `401`. For the course project the
-front end sends the email from the Microsoft sign-in; a real deployment would check Microsoft's
-token on the server instead.
+Without it (or with a non-`@aucegypt.edu` address) the answer is `401`. Public read endpoints
+(`/api/health`, `/api/universities*`, `/api/search/autocomplete`) do not require the header.
 
-**Errors** always look like `{"error": "a sentence the page can show"}`.
+**Errors** normally look like `{"error": "a sentence the page can show"}` (note: `/api/universities*`
+uses `{"message": "..."}`).
 
 | Code | Meaning |
 |---|---|
-| 400 | The body is not valid JSON / the file is empty |
+| 200 / 201 | Success / created |
+| 400 | The body is not valid JSON / the file is empty / bad parameter |
 | 401 | No signed-in AUC email |
 | 403 | Not eligible (GPA, credits, declared major) |
-| 404 | Unknown document type |
+| 404 | Unknown resource or document type |
 | 409 | A rule refused it: submitted already, deadline passed, missing items, same doctor twice... |
 | 413 | File bigger than 5 MB |
 | 415 | File is not a PDF |
+| 500 | Internal / database error |
 
 ---
 
@@ -302,12 +305,15 @@ await fetch('/api/application/documents/cv', {
 ### `DELETE /api/application/documents/<type>`
 Removes one PDF. `409` once submitted.
 
-### `GET /api/admin/review`
-IPSO's review queue (first submitted = first reviewed).
-```json
-{ "waiting": 2, "next": { "...the application of the student at the front..." } }
-```
-`next` is `null` when nobody is waiting.
+---
+
+## Health, Universities & Search
+
+- `GET /api/health` — Returns `{ "status": "ok", "db": "ok", "sqlite_version": "..." }`.
+- `GET /api/universities` — Lists all seeded partner universities (supports optional query filters).
+- `GET /api/universities/<slug>` — Full partner university record looked up via C++ `HashMap`.
+- `GET /api/universities/<slug>/similar` — Similar universities ranked via C++ Max-Heap.
+- `GET /api/search/autocomplete?q=<prefix>` — Prefix and fuzzy university autocomplete backed by C++ `Trie`.
 
 ---
 
@@ -318,7 +324,7 @@ My requests (at most 2). The letter text itself is never sent to the student.
 ```json
 [ { "id": 1, "studentEmail": "salma@aucegypt.edu", "doctorName": "Dr. Hany",
     "doctorEmail": "hany@aucegypt.edu", "status": "Pending",
-    "requestedAt": "2026-11-21T09:00:00", "answeredAt": "" } ]
+    "requestedAt": "2026-11-21T09:00:00", "answeredAt": "", "queuePosition": 1 } ]
 ```
 `status` is `Pending`, `Received` or `Declined`.
 
@@ -328,6 +334,9 @@ My requests (at most 2). The letter text itself is never sent to the student.
 ```
 Answer `201`: `{ "id": 1 }`. The doctor gets an email with instructions.
 `409`: not an `@aucegypt.edu` email, asking yourself, the same doctor twice, or a third request.
+
+### `DELETE /api/letters/<id>`
+Withdraw a pending recommendation letter request. Returns `{ "withdrawn": <id> }`.
 
 ---
 
@@ -340,6 +349,9 @@ student's details:
 [ { "id": 1, "studentEmail": "salma@aucegypt.edu", "studentName": "Salma Ali",
     "studentMajor": "Computer Science", "studentGpa": 3.4, "status": "Pending", "...": "..." } ]
 ```
+
+### `GET /api/doctor/letters/answered`
+Requests already sent or declined by the signed-in doctor, newest first.
 
 ### `POST /api/doctor/letters/<id>`
 ```json
@@ -366,7 +378,22 @@ Every admin endpoint is handled cleanly by `server/routes_admin.cpp` and backed 
 - `GET /api/admin/runs/<id>` — Full saved run snapshot (summary + placed assignments + unplaced analyses).
 - `POST /api/admin/runs` — Executes simulation and persists a named snapshot run (`Draft`) to SQLite.
 - `POST /api/admin/runs/<id>/publish` — Marks the run `Published`, archives prior published runs, and sends placement notifications to non-demo matched students.
+- `DELETE /api/admin/runs/<id>` — Deletes a saved matching run snapshot.
 - `GET /api/admin/runs/diff?a=<id>&b=<id>` — Computes student-level placement diff (`gained`, `lost`, `shifted`, deltas) in C++.
+- `GET /api/admin/finalized?cycle=...` — Lists cycle-scoped finalized (locked) placements.
+- `POST /api/admin/finalized` — Finalizes/locks a student placement for a cycle.
+- `DELETE /api/admin/finalized/<email>?cycle=...` — Unlocks a single finalized placement.
+- `DELETE /api/admin/finalized?cycle=...` — Clears all finalized placements for a cycle.
 - `POST /api/admin/demo/seed` — Transactionally seeds 500 realistic varied demo applicants (`is_demo = 1`) matching student-side schemas across real slugs from the 155 partners.
 - `DELETE /api/admin/demo/seed` — Removes only `is_demo = 1` demo records while keeping real student applications intact.
+
+---
+
+## SvelteKit Server Routes (`frontend/src/routes/api/`)
+
+- `POST /api/coach` — Essay feedback powered by Groq (`GROQ_API_KEY`).
+- `GET /api/transfer-equivalencies` — AUC Banner transfer equivalency institution & course catalog lookup.
+- `POST /api/transfer-equivalencies/ai-search` — AI-assisted partner course equivalency search (`GROQ_API_KEY`).
+- `POST /api/transfer-equivalencies/reverse-search` — Multi-course reverse search across partner catalogs.
+- `POST /api/internal/email` — Loopback-only Nodemailer SMTP relay invoked by `ads_server`.
 

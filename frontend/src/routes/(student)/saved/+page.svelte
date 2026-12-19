@@ -82,19 +82,9 @@
 		};
 	}
 
-	/** Ordered directly by C++ Min-Heap (deadline) or C++ mergeSort (fit / cost). */
 	const ordered = $derived(discovery.sortedSaved.map(toCard));
 
-	/** Top three unsaved recommendations computed by C++ Max-Heap (GET /api/recommendations). */
 	const recommendations = $derived(discovery.recommendations.map(toCard));
-
-	const algorithmLabel = $derived(
-		discovery.savedAlgorithm === 'cpp-min-heap'
-			? 'C++ Min-Heap'
-			: discovery.savedAlgorithm === 'cpp-merge-sort'
-				? 'C++ Merge Sort'
-				: 'C++'
-	);
 
 	function changeSort(next: SavedSortBy) {
 		sortBy = next;
@@ -105,12 +95,21 @@
 		return store.application.pref.indexOf(slug);
 	}
 
-	function useInApplication() {
+	async function useInApplication() {
+		if (store.locked) {
+			store.showToast('Your application is already submitted and locked.');
+			return;
+		}
 		if (ordered.length < 3) {
 			store.showToast('Save at least three universities first.');
 			return;
 		}
 		store.useSavedPreferences(ordered.slice(0, 3).map((item) => item.slug));
+		const saved = await store.saveDraft(true);
+		if (!saved) {
+			store.showToast('Copied locally, but could not save to server yet.');
+			return;
+		}
 		store.showToast('Saved schools copied into your application preferences.');
 		goto('/apply?step=3');
 	}
@@ -143,7 +142,7 @@
 			<button
 				type="button"
 				onclick={useInApplication}
-				disabled={ordered.length < 3}
+				disabled={ordered.length < 3 || store.locked}
 				class="h-10 sm:h-11 px-4 sm:px-5 bg-[#131b2e] hover:bg-[#1e293b] text-white text-xs sm:text-sm font-semibold rounded-xl shadow-sm inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
 			>
 				Use in my application <Icon name="arrow-right" class="w-4 h-4" />
@@ -159,7 +158,7 @@
 		</div>
 	{:else if !discovery.savedFromServer}
 		<div role="alert" class="rounded-xl border border-amber-200 bg-amber-50 p-5 text-amber-900 text-sm">
-			Could not reach the C++ backend to sort your saved universities. Start <code class="font-mono">ads_server</code> and refresh this page.
+			Could not load your saved universities right now. Please try refreshing this page in a moment.
 		</div>
 	{:else if ordered.length === 0}
 		<div class="rounded-2xl border border-[#c6c6cd]/50 bg-white p-10 text-center space-y-3">
@@ -181,9 +180,6 @@
 			<div>
 				<div class="flex items-center gap-2 flex-wrap">
 					<h2 class="text-xl font-bold text-[#0b1c30]">{ordered.length} saved</h2>
-					<span class="rounded-lg border border-[#c6c6cd]/50 bg-white px-2.5 py-1 text-[11px] font-medium text-[#515f74]">
-						{algorithmLabel}
-					</span>
 				</div>
 				<p class="text-sm text-[#515f74] mt-1">Choose an order, then compare or apply.</p>
 			</div>
@@ -237,7 +233,7 @@
 						</div>
 						<span
 							class="shrink-0 rounded-xl bg-[#eff4ff] px-2.5 py-1.5 text-sm font-bold text-[#0b1c30] font-mono-num"
-							title="Fit score computed in C++"
+							title="Estimated fit score"
 						>
 							{item.fitScore}%
 						</span>
@@ -353,7 +349,7 @@
 					<p class="text-sm text-[#515f74] mt-1">Not in your saved list yet.</p>
 				</div>
 				<span class="rounded-lg border border-[#c6c6cd]/50 bg-white px-3 py-2 text-[11px] text-[#515f74]">
-					Top 3 by fit · C++ Max-Heap
+					Top 3 by fit
 				</span>
 			</div>
 			<div class="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -417,9 +413,6 @@
 	{/if}
 
 	<p class="text-xs text-[#515f74]">{SAMPLE_METRICS_NOTE}</p>
-	<p class="text-[11px] text-[#657087]">
-		Saved order &amp; recommendations run in C++: nearest deadline uses Heap (min-heap), best fit and lowest cost use mergeSort, and recommendations use Heap (max-heap).
-	</p>
 </section>
 
 <CompareTray />

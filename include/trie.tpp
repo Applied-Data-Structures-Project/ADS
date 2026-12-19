@@ -24,11 +24,11 @@ inline char foldLatin1(unsigned char second) {
     return 0;
 }
 
-inline string normalizeText(const string& text) {
-    string out;
+inline std::string normalizeText(const std::string& text) {
+    std::string out;
     out.reserve(text.size());
     bool lastWasSpace = true;   // so we never start with a space
-    for (size_t i = 0; i < text.size(); i++) {
+    for (std::size_t i = 0; i < text.size(); i++) {
         unsigned char c = (unsigned char)text[i];
         char plain = 0;
         if (c >= 'A' && c <= 'Z') plain = (char)(c - 'A' + 'a');
@@ -59,10 +59,10 @@ inline string normalizeText(const string& text) {
     return out;
 }
 
-inline Vector<string> splitWords(const string& normalized) {
-    Vector<string> words;
-    string current;
-    for (size_t i = 0; i < normalized.size(); i++) {
+inline Vector<std::string> splitWords(const std::string& normalized) {
+    Vector<std::string> words;
+    std::string current;
+    for (std::size_t i = 0; i < normalized.size(); i++) {
         if (normalized[i] == ' ') {
             if (!current.empty()) words.push_back(current);
             current.clear();
@@ -104,9 +104,9 @@ Trie<T>::Trie() : words(0) {
 }
 
 template <typename T>
-int Trie<T>::insert(const string& word, const T& item) {
+int Trie<T>::insert(const std::string& word, const T& item) {
     int current = 0;
-    for (size_t i = 0; i < word.size(); i++) {
+    for (std::size_t i = 0; i < word.size(); i++) {
         int letter = letterIndex(word[i]);
         if (letter < 0) continue;
         if (nodes[current].next[letter] == -1) {
@@ -130,9 +130,9 @@ int Trie<T>::insert(const string& word, const T& item) {
 // ---------- searching ----------
 
 template <typename T>
-int Trie<T>::findNode(const string& prefix) const {
+int Trie<T>::findNode(const std::string& prefix) const {
     int current = 0;
-    for (size_t i = 0; i < prefix.size(); i++) {
+    for (std::size_t i = 0; i < prefix.size(); i++) {
         int letter = letterIndex(prefix[i]);
         if (letter < 0) continue;
         current = nodes[current].next[letter];
@@ -142,13 +142,13 @@ int Trie<T>::findNode(const string& prefix) const {
 }
 
 template <typename T>
-bool Trie<T>::contains(const string& word) const {
+bool Trie<T>::contains(const std::string& word) const {
     int node = findNode(word);
     return node > 0 && nodes[node].wordEnd;
 }
 
 template <typename T>
-void Trie<T>::collectPrefix(const string& prefix, Vector<T>& out, int limit) const {
+void Trie<T>::collectPrefix(const std::string& prefix, Vector<T>& out, int limit) const {
     int node = findNode(prefix);
     if (node == -1) return;
     collectFrom(node, out, limit);
@@ -172,17 +172,17 @@ void Trie<T>::collectFrom(int node, Vector<T>& out, int limit) const {
 }
 
 template <typename T>
-Vector<string> Trie<T>::wordsWithPrefix(const string& prefix, int limit) const {
-    Vector<string> out;
+Vector<std::string> Trie<T>::wordsWithPrefix(const std::string& prefix, int limit) const {
+    Vector<std::string> out;
     int node = findNode(prefix);
     if (node == -1) return out;
-    string path = prefix;
+    std::string path = prefix;
     wordsFrom(node, path, out, limit);
     return out;
 }
 
 template <typename T>
-void Trie<T>::wordsFrom(int node, string& path, Vector<string>& out, int limit) const {
+void Trie<T>::wordsFrom(int node, std::string& path, Vector<std::string>& out, int limit) const {
     if (out.size() >= limit) return;
     if (nodes[node].wordEnd) out.push_back(path);
     for (int letter = 0; letter < ALPHABET; letter++) {
@@ -204,13 +204,13 @@ void Trie<T>::wordsFrom(int node, string& path, Vector<string>& out, int limit) 
 // node can be close enough, so the whole branch is skipped.
 
 template <typename T>
-Vector<FuzzyHit> Trie<T>::fuzzySearch(const string& word, int maxDistance) const {
+Vector<FuzzyHit> Trie<T>::fuzzySearch(const std::string& word, int maxDistance) const {
     Vector<FuzzyHit> out;
     int columns = (int)word.size() + 1;
     Vector<int> firstRow(columns);
     for (int i = 0; i < columns; i++) firstRow[i] = i;   // turning "" into word[0..i) takes i insertions
 
-    string path;
+    std::string path;
     for (int letter = 0; letter < ALPHABET; letter++) {
         int nextNode = nodes[0].next[letter];
         if (nextNode == -1) continue;
@@ -222,8 +222,8 @@ Vector<FuzzyHit> Trie<T>::fuzzySearch(const string& word, int maxDistance) const
 }
 
 template <typename T>
-void Trie<T>::fuzzyFrom(int node, char letter, const string& word, const Vector<int>& prevRow,
-                        int maxDistance, string& path, Vector<FuzzyHit>& out) const {
+void Trie<T>::fuzzyFrom(int node, char letter, const std::string& word, const Vector<int>& prevRow,
+                        int maxDistance, std::string& path, Vector<FuzzyHit>& out) const {
     int columns = (int)word.size() + 1;
     Vector<int> row(columns);
     row[0] = prevRow[0] + 1;
@@ -259,13 +259,21 @@ void Trie<T>::fuzzyFrom(int node, char letter, const string& word, const Vector<
 // ---------- small getters ----------
 
 template <typename T>
-const Vector<T>& Trie<T>::itemsAt(int node) const { return nodes[node].items; }
+const Vector<T>& Trie<T>::itemsAt(int node) const {
+    // Bounds check so passing -1 (e.g. from findNode) throws instead of reading out of bounds.
+    if (node < 0 || node >= nodes.size()) throw std::out_of_range("Trie node index out of range");
+    return nodes[node].items;
+}
 
 template <typename T>
 bool Trie<T>::isWordEnd(int node) const { return node > 0 && node < nodes.size() && nodes[node].wordEnd; }
 
 template <typename T>
-int Trie<T>::child(int node, int letter) const { return nodes[node].next[letter]; }
+int Trie<T>::child(int node, int letter) const {
+    // Bounds check node and letter so invalid indexes return -1 instead of crashing.
+    if (node < 0 || node >= nodes.size() || letter < 0 || letter >= ALPHABET) return -1;
+    return nodes[node].next[letter];
+}
 
 template <typename T>
 int Trie<T>::nodeCount() const { return nodes.size(); }

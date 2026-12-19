@@ -97,6 +97,7 @@
 			await goto(`/login?next=${encodeURIComponent(next)}`, { replace: true });
 			return;
 		}
+		if (auth.role !== 'student') return;
 
 		const accountId = auth.account?.homeAccountId ?? auth.email;
 		discovery.init(accountId);

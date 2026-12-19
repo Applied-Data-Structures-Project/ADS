@@ -13,7 +13,7 @@ import {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const STATIC_DIR = resolve(__dirname, '../../../static');
-const UNIVERSITIES_JSON_PATH = join(STATIC_DIR, 'data/universities.json');
+const UNIVERSITIES_JSON_PATH = join(STATIC_DIR, '../../data/universities/universities.json');
 const MEDIA_JSON_PATH = join(STATIC_DIR, 'data/university-media.json');
 
 const MAX_SVG_BYTES = 2 * 1024 * 1024;

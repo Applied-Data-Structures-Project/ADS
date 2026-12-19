@@ -53,10 +53,23 @@ describe('normalizeScoringDistribution', () => {
 			allowUnranked: false,
 			mode: 'best_fit'
 		});
-		expect(res.pref).toBe(39);
+		expect(res.pref).toBe(40);
 		expect(res.gpa).toBe(27);
 		expect(res.stmt).toBe(21);
-		expect(res.eq).toBe(13);
+		expect(res.eq).toBe(12);
+		expect(res.pref + res.gpa + res.stmt + res.eq).toBe(100);
+	});
+
+	it('keeps zero-weight factors at 0% and sums strictly to 100', () => {
+		const res = normalizeScoringDistribution({
+			pref: 1,
+			gpa: 1,
+			llm: 1,
+			equity: 0,
+			allowUnranked: false,
+			mode: 'best_fit'
+		});
+		expect(res.eq).toBe(0);
 		expect(res.pref + res.gpa + res.stmt + res.eq).toBe(100);
 	});
 

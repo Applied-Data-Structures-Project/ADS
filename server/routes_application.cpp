@@ -303,16 +303,4 @@ void registerApplicationRoutes(App& app, AppContext& ctx) {
         fs::remove(fs::path(ctx.uploadDir) / folderName(email) / (docType + ".pdf"), ec);
         return crow::response(200, fullState(ctx, email));
     });
-
-    // GET /api/admin/review   (who is first in IPSO's review queue)
-    CROW_ROUTE(app, "/api/admin/review").methods("GET"_method)
-    ([&ctx]() {
-        lock_guard<mutex> guard(ctx.lock);
-        crow::json::wvalue j;
-        j["waiting"] = ctx.applications.waitingForReview();
-        string next = ctx.applications.nextForReview();
-        if (next.empty()) j["next"] = nullptr;
-        else j["next"] = applicationJson(*ctx.applications.find(next));
-        return crow::response(200, j);
-    });
 }

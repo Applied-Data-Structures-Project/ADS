@@ -1,6 +1,7 @@
 #pragma once
 #include <iostream>
-#include <algorithm>
+// Replaced <algorithm> with <cmath> so we avoid pulling STL algorithms (std::max uses a simple ternary instead).
+#include <cmath>
 #include <limits>
 #include "vector.hpp"
 #include "hashmap.hpp" //for now until we implement our own hashmap
@@ -38,7 +39,8 @@ class BipartiteGraph{
 
         Vector<Pair<T1, T2>> get_max_cardinality_matching(); //returns result of Hopcroft-Karp
         Vector<Pair<T1,T2>> get_max_weight_matching(); //returns result of Hungarian algorithm
-        Vector<Pair<T1,T2>> get_max_weight_matching_jv(); //returns result of Jonker-Volgenant algorithm
+        // Commented out unimplemented declaration to match the commented-out body in bipartite.tpp (avoids linker error).
+        // Vector<Pair<T1,T2>> get_max_weight_matching_jv(); //returns result of Jonker-Volgenant algorithm
         void debug_print(); // Testing the graph (Function made by AI)
 
     private:
@@ -70,7 +72,8 @@ class BipartiteGraph{
 
         void prepare_hungarian_matrix();
         void solve_hungarian();
-        void solve_jonker_volgenant();
+        // Commented out unimplemented declaration to match the commented-out body in bipartite.tpp.
+        // void solve_jonker_volgenant();
         
 };
 

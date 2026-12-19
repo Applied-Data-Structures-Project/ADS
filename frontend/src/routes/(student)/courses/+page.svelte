@@ -110,6 +110,7 @@
 	let draftCourses = $state<PlannedCourse[]>([]);
 	let dirty = $state(false);
 	let saveStatus = $state('');
+	let saveError = $state('');
 	let exportScope = $state<'current' | 'all'>('current');
 	let attachingPdf = $state(false);
 
@@ -414,9 +415,20 @@
 
 	function selectUniversity(slug: string) {
 		if (!slug) return;
+		if (dirty && selectedSlug && slug !== selectedSlug && typeof window !== 'undefined') {
+			const ok = window.confirm('You have unsaved course changes for this university. Switch anyway?');
+			if (!ok) return;
+		}
+		// Cancel any in-flight Banner lookups from the previously selected university.
+		instSeq++;
+		courseSeq++;
+		bannerInstLoading = false;
+		coursesLoading = false;
+		coursesLoadingMore = false;
 		selectedSlug = slug;
 		dirty = false;
 		saveStatus = '';
+		saveError = '';
 		courseQuery = '';
 		deptFilter = 'ALL';
 		deptOpen = false;
@@ -612,10 +624,13 @@
 	function markDirty() {
 		dirty = true;
 		saveStatus = '';
+		saveError = '';
 	}
 
 	async function saveCurrentPlan(silent = false): Promise<boolean> {
 		if (!selectedSlug) return false;
+		saveStatus = '';
+		saveError = '';
 		const res = await coursePlans.savePlan({
 			universitySlug: selectedSlug,
 			universityName: selectedUniversityName,
@@ -630,8 +645,8 @@
 			if (!silent) store.showToast('Draft course list saved.');
 			return true;
 		}
-		saveStatus = res.error ?? 'Could not save your course list.';
-		store.showToast(saveStatus);
+		saveError = res.error ?? 'Could not save your course list.';
+		store.showToast(saveError);
 		return false;
 	}
 
@@ -1254,7 +1269,7 @@
 				<div>
 					<h2 class="text-base font-bold text-[#0b1c30]">3. Draft List of Courses for Study Abroad</h2>
 					<p class="text-xs text-[#515f74] mt-0.5">
-						Matches the official AUC form. Saved per university in C++ + SQLite.
+						Matches the official AUC form. Saved automatically to your account per university.
 					</p>
 				</div>
 				<span class="rounded-lg bg-[#f2f3f7] px-2.5 py-1 text-[11px] font-bold font-mono-num text-[#0b1c30]">
@@ -1375,7 +1390,7 @@
 						type="button"
 						onclick={handleUndo}
 						disabled={!selectedSlug || undoCount === 0 || coursePlans.saving || coursePlans.historyBusy}
-						title="Undo last saved change (C++ Stack)"
+						title="Undo last saved change"
 						class="h-9 px-2.5 rounded-xl border border-[#c6c6cd]/60 bg-white hover:bg-[#eff4ff] text-xs font-semibold text-[#0b1c30] inline-flex items-center gap-1 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
 					>
 						<Icon name="undo" class="w-3.5 h-3.5" />
@@ -1385,7 +1400,7 @@
 						type="button"
 						onclick={handleRedo}
 						disabled={!selectedSlug || redoCount === 0 || coursePlans.saving || coursePlans.historyBusy}
-						title="Redo undone change (C++ Stack)"
+						title="Redo undone change"
 						class="h-9 px-2.5 rounded-xl border border-[#c6c6cd]/60 bg-white hover:bg-[#eff4ff] text-xs font-semibold text-[#0b1c30] inline-flex items-center gap-1 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
 					>
 						<Icon name="redo" class="w-3.5 h-3.5" />
@@ -1402,7 +1417,9 @@
 				</div>
 			</div>
 
-			{#if saveStatus}
+			{#if saveError}
+				<p class="text-xs text-[#ba1a1a] font-medium" role="alert">{saveError}</p>
+			{:else if saveStatus}
 				<p class="text-xs text-[#15803d] font-medium">{saveStatus}</p>
 			{/if}
 

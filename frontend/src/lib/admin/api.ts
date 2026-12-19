@@ -37,7 +37,7 @@ async function adminRequest<T>(method: string, path: string, body?: unknown): Pr
 			body: body === undefined ? undefined : JSON.stringify(body)
 		});
 	} catch {
-		throw new AdminApiError(0, 'Cannot reach the C++ backend. Is ./build/ads_server running?');
+		throw new AdminApiError(0, 'Unable to reach the service right now. Please try again shortly.');
 	}
 
 	const text = await res.text();

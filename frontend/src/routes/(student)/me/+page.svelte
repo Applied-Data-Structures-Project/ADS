@@ -108,7 +108,7 @@
 								</span>
 							{/if}
 						</div>
-						<p class="text-sm text-[#515f74] mt-1">Oldest first, like a queue.</p>
+						<p class="text-sm text-[#515f74] mt-1">Oldest unread notifications appear first.</p>
 					</div>
 					<div class="flex flex-wrap gap-2">
 						<button

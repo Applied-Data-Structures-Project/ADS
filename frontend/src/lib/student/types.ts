@@ -86,7 +86,7 @@ export interface LetterRequest {
 	studentEmail: string;
 	studentName: string;
 	studentMajor: string;
-	studentGpa: number;
+	studentGpa: number | null;
 	doctorName: string;
 	doctorEmail: string;
 	status: LetterStatus;

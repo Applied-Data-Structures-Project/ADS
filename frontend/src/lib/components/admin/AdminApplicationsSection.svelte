@@ -966,7 +966,7 @@
 
 									<td class="py-[18px] px-4 align-middle text-right whitespace-nowrap">
 										<span
-											class="font-data font-bold text-[15px] {!s.firstSemesterNoGpa && s.gpa < 2.8
+											class="font-data font-bold text-[15px] {!s.firstSemesterNoGpa && s.gpa < (s.level === 'GR' ? 3.2 : 2.8)
 												? 'text-[var(--ds-status-critical)]'
 												: 'text-[var(--ds-ink-primary)]'}"
 										>
@@ -1125,7 +1125,7 @@
 
 								<div class="text-right shrink-0">
 									<div
-										class="font-data font-bold text-[15px] {!s.firstSemesterNoGpa && s.gpa < 2.8
+										class="font-data font-bold text-[15px] {!s.firstSemesterNoGpa && s.gpa < (s.level === 'GR' ? 3.2 : 2.8)
 											? 'text-[var(--ds-status-critical)]'
 											: 'text-[var(--ds-ink-primary)]'}"
 									>

@@ -15,6 +15,10 @@
 // fixes this: if scores tie, the smaller seq (earlier arrival) wins.
 
 #pragma once
+#include <cmath>
+#include <limits>
+#include <stdexcept>
+#include <utility>
 
 template <typename T>
 struct MinCompare {
@@ -45,9 +49,13 @@ private:
     void siftDown(int index);
 
 public:
-    Heap(int initialCapacity = 16);
+    // Made explicit so an int cannot accidentally convert to a Heap.
+    explicit Heap(int initialCapacity = 16);
     Heap(const Heap& other);
     Heap& operator=(const Heap& other);
+    // Added move operations so transferring a Heap avoids deep copies.
+    Heap(Heap&& other) noexcept;
+    Heap& operator=(Heap&& other) noexcept;
     ~Heap();
     int size() const;
     bool isEmpty() const;
@@ -74,6 +82,9 @@ struct PriorityItem {
 
     // MaxCompare uses ">", so this decides who goes above whom
     bool operator>(const PriorityItem& other) const {
+        // Handle NaN scores explicitly so strict weak ordering never breaks.
+        if (std::isnan(score)) return false;
+        if (std::isnan(other.score)) return true;
         if (score != other.score) return score > other.score;
         return seq < other.seq;   // same score: earlier arrival wins
     }

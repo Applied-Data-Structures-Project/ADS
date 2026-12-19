@@ -253,67 +253,6 @@ input[type='range'] {
 	background-image: none;
 }
 
-/* Bipartite graph & root-tree solver animation */
-.bg-edge {
-	fill: none;
-	stroke-linecap: round;
-	stroke-linejoin: round;
-	stroke-dasharray: 420;
-	stroke-dashoffset: 420;
-	transition:
-		stroke-dashoffset 0.55s cubic-bezier(0.22, 1, 0.36, 1),
-		stroke 0.35s ease,
-		stroke-width 0.35s ease,
-		opacity 0.35s ease;
-}
-
-.bg-edge.grown {
-	stroke-dashoffset: 0;
-}
-
-.bg-edge.bfs {
-	stroke: #2563eb;
-	stroke-width: 2;
-	opacity: 0.9;
-}
-
-.bg-edge.amber {
-	stroke: #d97706;
-	stroke-width: 2.1;
-	opacity: 0.95;
-}
-
-.bg-edge.matched {
-	stroke: #15803d;
-	stroke-width: 3;
-	opacity: 1;
-}
-
-.bg-edge.pruned {
-	stroke: #94a3b8;
-	stroke-width: 1.1;
-	opacity: 0.2;
-}
-
-.bg-node {
-	transition: all 0.3s ease;
-}
-
-@keyframes modalPop {
-	from {
-		opacity: 0;
-		transform: scale(0.97) translateY(6px);
-	}
-	to {
-		opacity: 1;
-		transform: scale(1) translateY(0);
-	}
-}
-
-.modal-pop {
-	animation: modalPop 0.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
 /* ========================================================= */
 /* Executive Midnight Slate Dark Theme Scope (.admin-dark)   */
 /* ========================================================= */
@@ -411,10 +350,6 @@ html.admin-dark body {
 
 .admin-dark .bg-\[\#eff4ff\]\/50 {
 	background-color: rgba(30, 41, 59, 0.55);
-}
-
-.admin-dark .border-l-\[\#003ea8\] {
-	border-left-color: #60a5fa;
 }
 
 .admin-dark .bg-\[\#e5eeff\] {
@@ -554,10 +489,6 @@ html.admin-dark body {
 	background-color: rgba(21, 128, 61, 0.2);
 }
 
-.admin-dark .bg-\[\#f0fdf4\]\/40 {
-	background-color: rgba(21, 128, 61, 0.14);
-}
-
 .admin-dark .bg-\[\#edf8f1\] {
 	background-color: rgba(21, 128, 61, 0.22);
 }
@@ -622,8 +553,7 @@ html.admin-dark body {
 
 /* Modal & drawer backdrops + form controls */
 .admin-dark .bg-\[\#0b1c30\]\/40,
-.admin-dark .bg-\[\#0b1c30\]\/45,
-.admin-dark .bg-\[\#0b1c30\]\/35 {
+.admin-dark .bg-\[\#0b1c30\]\/45 {
 	background-color: rgba(2, 6, 23, 0.72);
 }
 
@@ -728,18 +658,6 @@ html.admin-dark body {
 	background-color: #22c55e;
 }
 
-.admin-dark .bg-\[\#d97706\] {
-	background-color: #f59e0b;
-}
-
-.admin-dark .bg-\[\#003ea8\] {
-	background-color: #3b82f6;
-}
-
-.admin-dark .ring-\[\#003ea8\]\/40 {
-	--tw-ring-color: rgba(96, 165, 250, 0.55);
-}
-
 /* Root setup check page (/) slate helpers */
 .admin-dark .bg-slate-50 {
 	background-color: #0b1120;
@@ -761,24 +679,6 @@ html.admin-dark body {
 .admin-dark .text-slate-500,
 .admin-dark .text-slate-400 {
 	color: #94a3b8;
-}
-
-/* Bipartite graph edges in dark mode */
-.admin-dark .bg-edge.bfs {
-	stroke: #60a5fa;
-}
-
-.admin-dark .bg-edge.amber {
-	stroke: #fbbf24;
-}
-
-.admin-dark .bg-edge.matched {
-	stroke: #4ade80;
-}
-
-.admin-dark .bg-edge.pruned {
-	stroke: #475569;
-	opacity: 0.28;
 }
 
 /* Option A University Card Media Anatomy */
@@ -1416,15 +1316,6 @@ input[type='range'].app-range::-moz-range-thumb {
 	background: var(--ds-accent-navy);
 	border: 2px solid var(--ds-bg-surface);
 	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
-}
-
-.no-scrollbar::-webkit-scrollbar {
-	display: none;
-}
-
-.no-scrollbar {
-	-ms-overflow-style: none;
-	scrollbar-width: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

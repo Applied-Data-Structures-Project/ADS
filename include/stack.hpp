@@ -4,6 +4,8 @@
 // pop, top, empty, size and clear are O(1); push is O(1) amortized because
 // grow() doubles the array only when it is full.
 #include <stdexcept>
+#include <limits>
+#include <utility>
 
 template <typename T>
 class Stack {
@@ -18,6 +20,9 @@ public:
     explicit Stack(int initialCapacity = 10);
     Stack(const Stack& other);
     Stack& operator=(const Stack& other);
+    // Added move operations so transferring a Stack avoids deep copies.
+    Stack(Stack&& other) noexcept;
+    Stack& operator=(Stack&& other) noexcept;
     ~Stack();
 
     void push(const T& val);

@@ -1,3 +1,5 @@
+// university_repo.cpp
+// SQLite repository that loads partner university records from the `universities` table.
 
 #include "repo/university_repo.hpp"
 

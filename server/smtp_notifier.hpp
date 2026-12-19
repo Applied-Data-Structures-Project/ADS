@@ -13,18 +13,40 @@
 //   EMAIL_RELAY_SECRET  optional shared secret (defaults to hash derived from SMTP credentials)
 // If SMTP_USER is empty (or the frontend server is offline), emails are printed in the terminal.
 
+#include <condition_variable>
+#include <mutex>
+#include <queue>
 #include <string>
+#include <thread>
 #include "services/notifier.hpp"
 
 class SmtpNotifier : public Notifier {
 public:
-    SmtpNotifier();   // reads the environment variables
+    SmtpNotifier();   // reads the environment variables and starts background worker
+    ~SmtpNotifier() override;
+    SmtpNotifier(const SmtpNotifier&) = delete;
+    SmtpNotifier& operator=(const SmtpNotifier&) = delete;
     bool send(const std::string& to, const std::string& subject, const std::string& body) override;
     bool configured() const { return !user.empty(); }
 
 private:
+    struct EmailJob {
+        std::string to;
+        std::string subject;
+        std::string body;
+    };
+
+    void workerLoop();
+    bool sendNow(const std::string& to, const std::string& subject, const std::string& body) const;
+
     std::string relayUrl;
     std::string user;
     std::string pass;
     std::string relaySecret;
+
+    std::mutex queueMutex;
+    std::condition_variable queueCv;
+    std::queue<EmailJob> jobs;
+    bool stopping = false;
+    std::thread worker;
 };

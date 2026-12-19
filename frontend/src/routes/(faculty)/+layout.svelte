@@ -23,10 +23,6 @@
 					badge: store.doctorQueue.length
 				}
 			]
-		},
-		{
-			section: 'Demo',
-			items: [{ href: '/apply', label: 'Student View', short: 'Student', icon: 'profile' }]
 		}
 	]);
 

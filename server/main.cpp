@@ -185,7 +185,7 @@ int main() {
                   << searchService.nodeCount() << " nodes";
 
     SmtpNotifier smtp;   // real emails if SMTP_USER/SMTP_PASS are set, otherwise printed
-    letters.setNotifier(&smtp, envOr("SITE_URL", "http://localhost:5173"), "30 November");
+    letters.setNotifier(&smtp, envOr("SITE_URL", "http://localhost:5173"), "30 June 2027");
 
     AdminRepo adminRepo(db);
     AdminService adminService(adminRepo, applications, discovery);

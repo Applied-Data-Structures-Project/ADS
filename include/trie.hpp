@@ -20,8 +20,7 @@
 //   ("Zürich" -> "zurich", "Université" -> "universite").
 // - Each node keeps a fixed array of 37 child indexes. Finding a child is one array
 //   access, O(1), instead of a search. It uses more memory than a map per node,
-//   but our word lists are small, and Aho-Corasick (aho_corasick.hpp) needs the
-//   same fast "go to child" step.
+//   but our word lists are small and lookups stay constant-time.
 // - Nodes are  in one Vector and point to each other by index, not by pointer.
 //   So there is nothing to delete by hand, copying a Trie just copies the Vector,
 //   and the Vector can grow without breaking any links.
@@ -34,22 +33,24 @@
 #ifndef TRIE_HPP
 #define TRIE_HPP
 
+#include <cstddef>
+#include <stdexcept>
 #include <string>
 #include "vector.hpp"
 
-using namespace std;
+// Removed "using namespace std;" so this header does not pollute every file that includes it.
 
 // Lowercases text, turns common accented letters into plain ones, and turns every
 // other character (punctuation, dashes, brackets) into a space. Spaces are squeezed,
 // so the result is words separated by single spaces.
-inline string normalizeText(const string& text);
+inline std::string normalizeText(const std::string& text);
 
 // Splits normalized text into its words.
-inline Vector<string> splitWords(const string& normalized);
+inline Vector<std::string> splitWords(const std::string& normalized);
 
 // One result of fuzzySearch: a stored word close to the one we asked for.
 struct FuzzyHit {
-    string word;     // the stored word
+    std::string word;     // the stored word
     int distance;    // how many letters were added, removed or changed
     int node;        // the node where the word ends (use itemsAt(node))
 };
@@ -63,28 +64,28 @@ public:
 
     // Adds a word (already normalized) and attaches item to its end.
     // Letters outside the alphabet are skipped. Returns the node where the word ends.
-    int insert(const string& word, const T& item);
+    int insert(const std::string& word, const T& item);
 
-    bool contains(const string& word) const;           // is this exact word stored?
+    bool contains(const std::string& word) const;           // is this exact word stored?
 
     // The node reached by following prefix from the root, or -1 if no word starts so.
-    int findNode(const string& prefix) const;
+    int findNode(const std::string& prefix) const;
 
     // Puts the items of every word that starts with prefix into out
     // (alphabetical order of the words). Stops after limit items (-1 = no limit).
-    void collectPrefix(const string& prefix, Vector<T>& out, int limit = -1) const;
+    void collectPrefix(const std::string& prefix, Vector<T>& out, int limit = -1) const;
 
     // Words that start with prefix, alphabetically, at most limit of them.
-    Vector<string> wordsWithPrefix(const string& prefix, int limit = 10) const;
+    Vector<std::string> wordsWithPrefix(const std::string& prefix, int limit = 10) const;
 
     // Every stored word within maxDistance edits of word (Levenshtein distance),
     // found by walking the trie once and keeping one row of the edit-distance table per node.
-    Vector<FuzzyHit> fuzzySearch(const string& word, int maxDistance) const;
+    Vector<FuzzyHit> fuzzySearch(const std::string& word, int maxDistance) const;
 
     const Vector<T>& itemsAt(int node) const;           // items attached at a word end
     bool isWordEnd(int node) const;
 
-    // Used by Aho-Corasick, which builds on top of this trie.
+    // Low-level traversal helpers.
     int root() const { return 0; }
     int child(int node, int letter) const;               // -1 if there is no such child
     int nodeCount() const;
@@ -104,9 +105,9 @@ private:
     int words;             // number of different words stored
 
     void collectFrom(int node, Vector<T>& out, int limit) const;
-    void wordsFrom(int node, string& path, Vector<string>& out, int limit) const;
-    void fuzzyFrom(int node, char letter, const string& word, const Vector<int>& prevRow,
-                   int maxDistance, string& path, Vector<FuzzyHit>& out) const;
+    void wordsFrom(int node, std::string& path, Vector<std::string>& out, int limit) const;
+    void fuzzyFrom(int node, char letter, const std::string& word, const Vector<int>& prevRow,
+                   int maxDistance, std::string& path, Vector<FuzzyHit>& out) const;
 };
 
 #include "trie.tpp"   // function bodies

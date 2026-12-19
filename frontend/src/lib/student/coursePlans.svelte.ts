@@ -113,21 +113,6 @@ class CoursePlanStore {
 			this.historyBusy = false;
 		}
 	}
-
-	async deletePlan(slug: string): Promise<{ ok: boolean; error?: string }> {
-		try {
-			const res = await callServer<ServerPlansResponse>(
-				'DELETE',
-				`/api/course-plans/${encodeURIComponent(slug)}`
-			);
-			if (Array.isArray(res.plans)) {
-				this.plans = res.plans;
-			}
-			return { ok: true };
-		} catch (e) {
-			return { ok: false, error: errorText(e) };
-		}
-	}
 }
 
 export const coursePlans = new CoursePlanStore();

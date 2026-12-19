@@ -1,3 +1,6 @@
+// university_service.cpp
+// Loads partner universities into a Vector and slug HashMap, supports lookup/filtering,
+// and ranks similar universities using our custom Max-Heap.
 
 #include "services/university_service.hpp"
 

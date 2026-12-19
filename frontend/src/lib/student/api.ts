@@ -33,7 +33,7 @@ export async function callServer<T>(method: string, path: string, body?: unknown
 	try {
 		res = await fetch(path, { method, headers, body: payload });
 	} catch {
-		throw new ServerError(0, 'The server is not reachable. Is ./build/ads_server running?');
+		throw new ServerError(0, 'Unable to reach the service right now. Please try again shortly.');
 	}
 	const text = await res.text();
 	let data: unknown = null;

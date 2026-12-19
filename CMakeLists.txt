@@ -92,10 +92,6 @@ target_link_libraries(ads_server PRIVATE ads_core crow_lib ads_warnings)
 target_compile_definitions(ads_server PRIVATE
   ADS_DEFAULT_DB_PATH="${CMAKE_CURRENT_SOURCE_DIR}/db/app.db")
 
-# ads_demo: the original console demo of the data structures
-add_executable(ads_demo main.cpp)
-target_link_libraries(ads_demo PRIVATE ads_core ads_warnings)
-
 # -----------------------------------------------------------------------------
 # Tests (run with: ctest --test-dir build --output-on-failure)
 # -----------------------------------------------------------------------------

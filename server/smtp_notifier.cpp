@@ -173,6 +173,32 @@ SmtpNotifier::SmtpNotifier() {
     }
     string defaultRelay = siteUrl + "/api/internal/email";
     relayUrl = envOr("EMAIL_RELAY_URL", defaultRelay);
+    worker = thread([this]() { workerLoop(); });
+}
+
+SmtpNotifier::~SmtpNotifier() {
+    {
+        lock_guard<mutex> guard(queueMutex);
+        stopping = true;
+    }
+    queueCv.notify_one();
+    if (worker.joinable()) {
+        worker.join();
+    }
+}
+
+void SmtpNotifier::workerLoop() {
+    while (true) {
+        EmailJob job;
+        {
+            unique_lock<mutex> lock(queueMutex);
+            queueCv.wait(lock, [this]() { return stopping || !jobs.empty(); });
+            if (stopping && jobs.empty()) return;
+            job = std::move(jobs.front());
+            jobs.pop();
+        }
+        sendNow(job.to, job.subject, job.body);
+    }
 }
 
 bool SmtpNotifier::send(const string& to, const string& subject, const string& body) {
@@ -180,6 +206,16 @@ bool SmtpNotifier::send(const string& to, const string& subject, const string& b
         printFallbackEmail("SMTP_USER is not set", to, subject, body);
         return true;
     }
+    {
+        lock_guard<mutex> guard(queueMutex);
+        if (stopping) return false;
+        jobs.push(EmailJob{to, subject, body});
+    }
+    queueCv.notify_one();
+    return true;
+}
+
+bool SmtpNotifier::sendNow(const string& to, const string& subject, const string& body) const {
 
     string host, port, path;
     if (!parseHttpUrl(relayUrl, host, port, path)) {

@@ -1,6 +1,7 @@
 // Rows and "best value" rules for the comparison table.
 
 import type { UniversityRecord } from './universities.ts';
+import type { UniversityEligibility } from './eligibility.ts';
 import { formatDeadline, formatUsd, type DemoMetrics } from './metrics.ts';
 
 export type BestDirection = 'high' | 'low' | 'latest' | 'earliest' | 'none';
@@ -30,18 +31,38 @@ export interface CompareRow {
 	label: string;
 	/** Which direction wins this row. `none` means the row is informational. */
 	direction: BestDirection;
-	value: (record: UniversityRecord, metrics: DemoMetrics, budget: number) => number | null;
-	format: (record: UniversityRecord, metrics: DemoMetrics, budget: number) => string;
+	value: (
+		record: UniversityRecord,
+		metrics: DemoMetrics,
+		budget: number,
+		eligibility?: UniversityEligibility
+	) => number | null;
+	format: (
+		record: UniversityRecord,
+		metrics: DemoMetrics,
+		budget: number,
+		eligibility?: UniversityEligibility
+	) => string;
 }
 
 export const COMPARE_ROWS: CompareRow[] = [
 	{
 		id: 'qualification',
-		label: 'You qualify (sample)',
+		label: 'Eligibility',
 		direction: 'high',
-		// null (not false) so "not confirmed" cells are never highlighted as best.
-		value: (_record, metrics) => (metrics.qualification ? 1 : null),
-		format: (_record, metrics) => (metrics.qualification ? 'Yes' : 'Not confirmed')
+		// Prefer real eligibility evaluation so this row agrees with the column header badge.
+		value: (_record, metrics, _budget, eligibility) => {
+			if (eligibility) {
+				if (eligibility.status === 'eligible') return 2;
+				if (eligibility.status === 'provisional') return 1;
+				return null;
+			}
+			return metrics.qualification ? 1 : null;
+		},
+		format: (_record, metrics, _budget, eligibility) => {
+			if (eligibility) return eligibility.label;
+			return metrics.qualification ? 'Yes' : 'Not confirmed';
+		}
 	},
 	{
 		id: 'fit',

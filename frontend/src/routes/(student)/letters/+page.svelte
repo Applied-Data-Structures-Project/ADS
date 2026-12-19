@@ -105,7 +105,7 @@
 								</div>
 								{#if l.status === 'Pending' && l.queuePosition}
 									<div class="text-xs font-semibold text-[#b45309] mt-1">
-										{l.queuePosition === 1 ? `You're next in ${l.doctorName}'s queue` : `You're #${l.queuePosition} in ${l.doctorName}'s queue`}
+										{l.queuePosition === 1 ? `Next up for ${l.doctorName}'s review` : `Request #${l.queuePosition} waiting for ${l.doctorName}`}
 									</div>
 								{/if}
 							</div>

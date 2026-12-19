@@ -492,7 +492,7 @@
 						</div>
 					</div>
 					<div class="rounded-xl bg-[#eff4ff] px-4 py-3 grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
-						<div><div class="text-xs text-[#515f74]">AUC ID</div><div class="font-mono-num font-semibold">{store.user?.aucId}</div></div>
+						<div><div class="text-xs text-[#515f74]">AUC ID</div><div class="font-mono-num font-semibold">{store.application.aucId || store.user?.aucId || '—'}</div></div>
 						<div><div class="text-xs text-[#515f74]">GPA</div><div class="font-mono-num font-semibold">{myGpa === null ? '—' : myGpa.toFixed(2)}</div></div>
 						<div><div class="text-xs text-[#515f74]">Status</div><div class="font-semibold">{myLevel === 'UG' ? 'Undergraduate' : 'Graduate'}</div></div>
 						<div class="min-w-0"><div class="text-xs text-[#515f74]">Major</div><div class="font-semibold truncate">{store.user?.major}</div></div>

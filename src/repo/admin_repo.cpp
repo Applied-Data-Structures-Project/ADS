@@ -1,3 +1,7 @@
+// admin_repo.cpp
+// SQLite repository for the IPSO Admin portal: loads cohort data and partner overrides,
+// saves application reviews, seat overrides, matching runs, finalized placements, and demo batches.
+
 #include "repo/admin_repo.hpp"
 
 #include <sstream>

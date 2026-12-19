@@ -421,11 +421,11 @@
 				<div class="rounded-2xl border border-[#c6c6cd]/40 bg-[#eff4ff] p-5 space-y-2">
 					<div class="flex items-center gap-2 text-[#0b1c30]">
 						<Icon name="lock" class="w-4 h-4 shrink-0" />
-						<h2 class="text-sm font-semibold">Self-reported for now</h2>
+						<h2 class="text-sm font-semibold">Self-reported &amp; saved</h2>
 					</div>
 					<p class="text-xs text-[#515f74] leading-relaxed">
-						Nothing is sent to the server yet. IPSO verifies your GPA, credits and standing before
-						nomination. This page only pre-checks whether you can apply.
+						These details are saved to your AUC account. IPSO verifies your official GPA, credits,
+						and standing before nomination.
 					</p>
 				</div>
 			</aside>

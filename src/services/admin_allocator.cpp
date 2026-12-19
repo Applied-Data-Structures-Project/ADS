@@ -1,3 +1,7 @@
+// admin_allocator.cpp
+// Runs the admin seat-matching algorithms (Hopcroft-Karp, Hungarian, and shortlist ranking)
+// using our custom BipartiteGraph, Heap, HashMap, and mergeSort with cycle-scoped seat locks.
+
 #include "services/admin_allocator.hpp"
 
 #include "bipartite.hpp"

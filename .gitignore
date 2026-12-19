@@ -29,9 +29,9 @@ frontend/build/
 .idea/
 .DS_Store
 
-# Downloaded university fact sheets & extracted text cache (keep partner_list_extracted.json, data/universities/, scripts/, db/seed/ tracked)
-data/raw/factsheets/
-data/raw/extracted/
-
 # Uploaded application PDFs (students' personal files)
 uploads/
+
+# Python bytecode cache
+__pycache__/
+*.pyc

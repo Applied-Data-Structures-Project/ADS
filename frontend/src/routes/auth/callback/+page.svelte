@@ -24,8 +24,8 @@
 		const intended = auth.takePendingKind();
 		const next = auth.takePendingNext();
 
-		if (intended === 'admin' && auth.role !== 'admin') {
-			error = 'This account does not have IPSO staff access. Sign in with your staff account, or continue as a student.';
+		if (intended === 'admin' && auth.role !== 'admin' && auth.role !== 'faculty') {
+			error = 'This account does not have IPSO staff or faculty access. Sign in with your staff account, or continue as a student.';
 			return;
 		}
 
@@ -38,7 +38,9 @@
 			await goto('/doctor', { replace: true });
 			return;
 		}
-		await goto(next ?? (auth.needsProfile ? '/signup' : roleHome('student')), { replace: true });
+		const safeNext =
+			next && !next.startsWith('/admin') && !next.startsWith('/doctor') ? next : null;
+		await goto(auth.needsProfile ? '/signup' : (safeNext ?? roleHome('student')), { replace: true });
 	});
 </script>
 

@@ -1,3 +1,7 @@
+// admin_scoring.cpp
+// Computes normalized student-to-university fit scores from preference rank, GPA,
+// statement rating, and first-time-abroad equity weights.
+
 #include "services/admin_scoring.hpp"
 
 #include <string>

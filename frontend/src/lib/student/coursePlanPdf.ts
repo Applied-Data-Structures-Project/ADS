@@ -46,6 +46,9 @@ const FOOTER_NOTE =
 /** Sanitize text to WinAnsi/ASCII printable characters and escape PDF string delimiters. */
 function pdfText(value: string): string {
 	const normalized = (value || '')
+		// Fold Latin diacritics (e.g. Université -> Universite, Zürich -> Zurich) before ASCII cleanup.
+		.normalize('NFKD')
+		.replace(/[\u0300-\u036f]/g, '')
 		.replace(/[\u2018\u2019]/g, "'")
 		.replace(/[\u201C\u201D]/g, '"')
 		.replace(/[\u2013\u2014]/g, '-')
@@ -79,7 +82,15 @@ function wrapText(text: string, fontSize: number, maxWidth: number): string[] {
 			current += ' ' + word;
 		} else {
 			lines.push(current);
-			current = word;
+			if (word.length <= maxChars) {
+				current = word;
+			} else {
+				for (let i = 0; i < word.length; i += maxChars) {
+					const chunk = word.slice(i, i + maxChars);
+					if (i + maxChars < word.length) lines.push(chunk);
+					else current = chunk;
+				}
+			}
 		}
 	}
 	if (current) lines.push(current);
