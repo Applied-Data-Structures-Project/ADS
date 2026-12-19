@@ -2,6 +2,7 @@ import { auth } from '#lib/auth/store.svelte.ts';
 import type {
 	AdminApplicationDetail,
 	AdminApplicationListResponse,
+	AdminFinalizedPlacement,
 	AdminOverviewStats,
 	AdminPartnerDetail,
 	AdminPartnerListResponse,
@@ -172,6 +173,41 @@ export const adminApi = {
 
 	diffRuns(runA: number, runB: number): Promise<AdminRunDiff> {
 		return adminRequest('GET', `/api/admin/runs/diff?a=${runA}&b=${runB}`);
+	},
+
+	getFinalized(
+		cycle: string
+	): Promise<{ cycle: string; count: number; finalized: AdminFinalizedPlacement[] }> {
+		return adminRequest('GET', `/api/admin/finalized?cycle=${encodeURIComponent(cycle)}`);
+	},
+
+	finalizePlacement(payload: {
+		cycle: string;
+		studentEmail: string;
+		universitySlug: string;
+		seatLabel?: string;
+		prefRank?: number;
+		score?: number;
+		finalizedBy?: string;
+	}): Promise<AdminFinalizedPlacement> {
+		return adminRequest('POST', '/api/admin/finalized', {
+			...payload,
+			finalizedBy: payload.finalizedBy ?? auth.displayName
+		});
+	},
+
+	unfinalizePlacement(
+		email: string,
+		cycle: string
+	): Promise<{ removed: boolean; studentEmail: string; cycle: string }> {
+		return adminRequest(
+			'DELETE',
+			`/api/admin/finalized/${encodeURIComponent(email)}?cycle=${encodeURIComponent(cycle)}`
+		);
+	},
+
+	clearFinalized(cycle: string): Promise<{ removed: number; cycle: string }> {
+		return adminRequest('DELETE', `/api/admin/finalized?cycle=${encodeURIComponent(cycle)}`);
 	},
 
 	seedDemoCohort(): Promise<{ seeded: number }> {

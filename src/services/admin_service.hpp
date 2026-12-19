@@ -66,6 +66,23 @@ public:
     bool deleteRun(int runId, std::string &error);
     bool diffRuns(int runIdA, int runIdB, AdminRunDiff &out, std::string &error) const;
 
+    // Finalized (locked) placements: excluded from subsequent simulation pools until undone.
+    Vector<AdminFinalizedPlacement> listFinalizedPlacements(const std::string &cycle) const;
+    bool finalizePlacement(const std::string &cycle,
+                           const std::string &studentEmail,
+                           const std::string &universitySlug,
+                           const std::string &seatLabel,
+                           int prefRank,
+                           double score,
+                           const std::string &finalizedBy,
+                           const std::string &now,
+                           AdminFinalizedPlacement &out,
+                           std::string &error);
+    bool unfinalizePlacement(const std::string &cycle,
+                             const std::string &studentEmail,
+                             std::string &error);
+    int clearFinalizedPlacements(const std::string &cycle);
+
     // Demo-mode stress-test cohort (500 realistic varied AUC applicants, is_demo = 1).
     bool seedDemoCohort(const std::string &now, int &seededCountOut, std::string &error);
     bool clearDemoCohort(int &removedCountOut, std::string &error);
@@ -80,6 +97,18 @@ private:
     HashMap<std::string, int> seatOverrides;
     HashMap<std::string, AdminReviewRecord> reviews;
     Vector<AdminSavedRunSummary> savedRuns;
+    Vector<AdminFinalizedPlacement> finalizedPlacements;
+
+    const AdminFinalizedPlacement *findFinalized(const std::string &cycle,
+                                                 const std::string &email) const;
+    int countFinalizedAtPartner(const std::string &cycle,
+                                const std::string &slug,
+                                const std::string &excludeEmail = "") const;
+    int maxFinalizedAtPartnerAcrossCycles(const std::string &slug) const;
+    bool hasAnyFinalizedPlacement(const std::string &email,
+                                  std::string &cycleOut,
+                                  std::string &uniNameOut) const;
+    int effectivePartnerSeats(const std::string &slug, int defaultSeats) const;
 
     Vector<AdminApplicationRow> buildAllApplicationRows() const;
     void computeDemandMaps(const Vector<AdminApplicationRow> &rows,

@@ -31,6 +31,24 @@ export interface AdminOverviewStats {
 	totalConfiguredSeats: number;
 	customQuotaCount: number;
 	hkMaxFeasible: number;
+	finalizedCount?: number;
+}
+
+export interface AdminFinalizedPlacement {
+	cycle: string;
+	studentEmail: string;
+	studentName: string;
+	studentAucId: string;
+	studentMajor: string;
+	studentGpa: number;
+	universitySlug: string;
+	universityName: string;
+	seatLabel: string;
+	prefRank: number;
+	rankLabel: string;
+	score: number;
+	finalizedBy: string;
+	finalizedAt: string;
 }
 
 export interface AdminPartnerSummary {
@@ -191,6 +209,9 @@ export interface AdminPlacementRow {
 	prefRank: number;
 	rankLabel: string;
 	weight: number;
+	finalized?: boolean;
+	finalizedBy?: string;
+	finalizedAt?: string;
 }
 
 export interface AdminUnplacedRow {
@@ -213,6 +234,7 @@ export interface AdminUniversityFillRow {
 	seatsAssumed: boolean;
 	filledSeats: number;
 	leftSeats: number;
+	finalizedSeats?: number;
 	demandCount: number;
 	demandRatio: number;
 	cutoffScore: number | null;
@@ -273,6 +295,7 @@ export interface AdminSimulationResult {
 	eligibleCount: number;
 	unplacedCount: number;
 	hkMax: number;
+	finalizedCount?: number;
 	firstChoiceCount: number;
 	secondChoiceCount: number;
 	thirdChoiceCount: number;

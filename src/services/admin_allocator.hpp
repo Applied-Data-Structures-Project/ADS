@@ -30,6 +30,22 @@ public:
     // Returns false and changes nothing if the sliders are invalid.
     bool setWeights(const ScoringWeights &weights);
 
+    // Locks a student into a specific university seat so subsequent runs exclude both
+    // the student (Set 1) and that seat (Set 2) from the matching pool while keeping
+    // the locked placement in the returned result (with locked = true).
+    // If seatLabelOverride matches an unclaimed seat at that university, it claims that slot;
+    // otherwise it claims the first unclaimed seat. If scoreOverride >= 0, preserves that score.
+    bool lockPlacement(int studentIndex,
+                       const std::string &universitySlug,
+                       double scoreOverride = -1.0,
+                       const std::string &seatLabelOverride = "");
+
+    // Unlocks a previously locked student and frees their claimed seat back into the pool.
+    bool unlockPlacement(int studentIndex);
+    void clearLockedPlacements();
+    bool isStudentLocked(int studentIndex) const;
+    int lockedCount() const;
+
     // Option 1: the most students placed. Scores are ignored.
     AdminMatchResult runMostPlaced() const;
 
@@ -45,8 +61,19 @@ public:
     AdminShortlistResult runTopCandidates(int maxPerUniversity) const;
 
 private:
+    struct LockedSeat
+    {
+        int studentIndex = -1;
+        int universityIndex = -1;
+        int seatIndex = -1;
+        double score = 0.0;
+    };
+
     Vector<AdminStudent> students;          // our own copy, so positions can never shift
     Vector<AdminUniversity> universities;   // our own copy, so positions can never shift
     AdminFitScorer scorer;                  // built from the copies above
     AdminSeatTable seats;                   // built from the same universities copy
+    Vector<LockedSeat> lockedPlacements;    // finalized placements excluded from solver pool
+    Vector<bool> lockedStudent;             // true if student index is currently locked
+    Vector<bool> lockedSeat;                // true if seat index is currently claimed by a lock
 };

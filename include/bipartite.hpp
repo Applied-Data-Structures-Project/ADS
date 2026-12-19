@@ -26,6 +26,16 @@ class BipartiteGraph{
         BipartiteGraph();
         void add_edge(T1 set1_item, T2 set2_item, double weight = 1.0);
 
+        // [CHANGE] Generic node exclusion/inclusion API: lets callers temporarily remove
+        // vertices from matching (Hopcroft-Karp & Hungarian) and restore them without deleting edges.
+        bool exclude_node_set1(const T1& item);
+        bool include_node_set1(const T1& item);
+        bool exclude_node_set2(const T2& item);
+        bool include_node_set2(const T2& item);
+        bool is_node_set1_active(const T1& item) const;
+        bool is_node_set2_active(const T2& item) const;
+        void clear_exclusions();
+
         Vector<Pair<T1, T2>> get_max_cardinality_matching(); //returns result of Hopcroft-Karp
         Vector<Pair<T1,T2>> get_max_weight_matching(); //returns result of Hungarian algorithm
         Vector<Pair<T1,T2>> get_max_weight_matching_jv(); //returns result of Jonker-Volgenant algorithm
@@ -47,6 +57,13 @@ class BipartiteGraph{
         Vector<int> match_set1,match_set2,dist;
 
         Vector<Vector<double>> cost_matrix; //for Hungarian algorithm
+
+        // [CHANGE] Vertex active masks (true = participates in matching) and compact ID maps
+        // used to build a smaller Hungarian cost matrix containing only active vertices.
+        Vector<bool> active_set1;
+        Vector<bool> active_set2;
+        Vector<int> active_u_ids;
+        Vector<int> active_v_ids;
 
         bool hk_bfs();
         bool hk_dfs(int set1_id);

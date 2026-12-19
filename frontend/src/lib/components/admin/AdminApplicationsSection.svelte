@@ -9,6 +9,7 @@
 	import type {
 		AdminApplicationDetail,
 		AdminApplicationSummary,
+		AdminFinalizedPlacement,
 		AdminOverviewStats,
 		AdminPartnerSummary,
 		AuditStatus
@@ -38,6 +39,9 @@
 				notes?: string;
 			}
 		) => Promise<void> | void;
+		finalizedByEmail?: Map<string, AdminFinalizedPlacement>;
+		finalizingEmail?: string | null;
+		onUnfinalizePlacement?: (email: string) => void;
 		onBulkUpdateStatus: (emails: string[], status: AuditStatus) => Promise<void> | void;
 		onOpenPartner: (slug: string) => void;
 		onOpenMatching: () => void;
@@ -62,6 +66,9 @@
 		onOpenStudent,
 		onCloseStudent,
 		onSaveReview,
+		finalizedByEmail,
+		finalizingEmail = null,
+		onUnfinalizePlacement,
 		onBulkUpdateStatus,
 		onOpenPartner,
 		onOpenMatching,
@@ -223,6 +230,9 @@
 			{onOpenPartner}
 			{onSaveReview}
 			{onPreviewDoc}
+			finalizedPlacement={finalizedByEmail?.get(viewingStudentDetail.email) ?? null}
+			finalizing={finalizingEmail === viewingStudentDetail.email}
+			{onUnfinalizePlacement}
 		/>
 	{:else}
 		<section class="relative z-10 space-y-5">
@@ -1020,10 +1030,25 @@
 									</td>
 
 									<td class="py-[18px] px-4 align-middle whitespace-nowrap">
-										<span class="app-frosted-pill text-[var(--ds-ink-primary)]">
-											<span class="w-1.5 h-1.5 rounded-full shrink-0 {statusDotClass(s.status)}"></span>
-											<span>{s.status}</span>
-										</span>
+										<div class="flex flex-col items-start gap-1">
+											<span class="app-frosted-pill text-[var(--ds-ink-primary)]">
+												<span class="w-1.5 h-1.5 rounded-full shrink-0 {statusDotClass(s.status)}"></span>
+												<span>{s.status}</span>
+											</span>
+											{#if finalizedByEmail?.has(s.email)}
+												{@const fp = finalizedByEmail.get(s.email)!}
+												<span
+													title="Finalized at {fp.universityName}{fp.seatLabel ? ` (${fp.seatLabel})` : ''}"
+													class="flag-chip border border-[color:color-mix(in_srgb,var(--ds-status-success)_32%,transparent)] text-[var(--ds-status-success)] inline-flex items-center gap-1 max-w-[175px] truncate"
+												>
+													<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+														<rect x="4" y="11" width="16" height="9" rx="2" />
+														<path d="M8 11V7a4 4 0 0 1 8 0v4" />
+													</svg>
+													<span class="truncate">Finalized · {fp.universityName}</span>
+												</span>
+											{/if}
+										</div>
 									</td>
 
 									<td
@@ -1115,6 +1140,12 @@
 									<span class="w-1.5 h-1.5 rounded-full shrink-0 {statusDotClass(s.status)}"></span>
 									<span>{s.status}</span>
 								</span>
+								{#if finalizedByEmail?.has(s.email)}
+									{@const fp = finalizedByEmail.get(s.email)!}
+									<span class="flag-chip border border-[color:color-mix(in_srgb,var(--ds-status-success)_32%,transparent)] text-[var(--ds-status-success)] truncate max-w-full">
+										Finalized · {fp.universityName}
+									</span>
+								{/if}
 								<span class="app-meta-pill">
 									{s.prior ? 'Prior Abroad' : 'First-Time'}
 								</span>

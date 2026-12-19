@@ -43,14 +43,16 @@ Vector<int> buildPairLookup(const Vector<PairResult> &pairs, int studentCount, i
     return where;
 }
 
-// Turns the matcher's answer (pairs of student number and seat number) into the
-// snapshot result: who is placed at each university, and who is not placed.
+// Turns the matcher's answer (pairs of student number and seat number) plus any locked
+// placements into the snapshot result: who is placed at each university, and who is not placed.
 // Returns an invalid (empty) result if the answer is impossible.
-AdminMatchResult buildResult(const Vector<AdminStudent> &students,
-                             const Vector<AdminUniversity> &universities,
-                             const AdminSeatTable &seats,
-                             const AdminFitScorer &scorer,
-                             const Vector<Pair<int, int>> &matched)
+template <typename LockedList>
+AdminMatchResult buildResultWithLocks(const Vector<AdminStudent> &students,
+                                      const Vector<AdminUniversity> &universities,
+                                      const AdminSeatTable &seats,
+                                      const AdminFitScorer &scorer,
+                                      const LockedList &locks,
+                                      const Vector<Pair<int, int>> &matched)
 {
     AdminMatchResult result; // starts invalid and empty
     int universityCount = universities.size();
@@ -70,18 +72,40 @@ AdminMatchResult buildResult(const Vector<AdminStudent> &students,
     Vector<bool> isPlaced(students.size(), false);
     Vector<int> placedSeats;
 
+    // Emit finalized (locked) placements first so they keep their claimed seat slot and score.
+    for (int i = 0; i < locks.size(); ++i)
+    {
+        int student = locks[i].studentIndex;
+        int seat = locks[i].seatIndex;
+        int university = locks[i].universityIndex;
+        if (student < 0 || student >= students.size() || university < 0 || university >= universityCount ||
+            seat < 0 || seat >= seats.seatCount() || isPlaced[student])
+            return AdminMatchResult();
+
+        AdminPlacedStudent placed;
+        placed.student = students[student];
+        placed.seatLabel = seats.slot(seat).label;
+        placed.score = locks[i].score;
+        placed.locked = true;
+        result.byUniversity[university].placed.push_back(placed);
+
+        isPlaced[student] = true;
+        placedSeats.push_back(seat);
+    }
+
     for (int i = 0; i < matched.size(); ++i)
     {
         int student = matched[i].first;
         int seat = matched[i].second;
         int university = seats.universityOfSeat(seat);
-        if (student < 0 || student >= students.size() || university < 0)
+        if (student < 0 || student >= students.size() || university < 0 || isPlaced[student])
             return AdminMatchResult(); // impossible answer: report invalid
 
         AdminPlacedStudent placed;
         placed.student = students[student];
         placed.seatLabel = seats.slot(seat).label;
         placed.score = scoreOf[student * universityCount + university];
+        placed.locked = false;
         result.byUniversity[university].placed.push_back(placed);
 
         isPlaced[student] = true;
@@ -103,6 +127,16 @@ AdminMatchResult buildResult(const Vector<AdminStudent> &students,
     return result;
 }
 
+template <typename LockedList>
+void excludeLockedFromGraph(const LockedList &locks, BipartiteGraph<int, int> &graph)
+{
+    for (int i = 0; i < locks.size(); ++i)
+    {
+        graph.exclude_node_set1(locks[i].studentIndex);
+        graph.exclude_node_set2(locks[i].seatIndex);
+    }
+}
+
 }
 
 // Copies the lists first, then builds the scorer and the seat table FROM THE COPIES
@@ -117,7 +151,9 @@ AdminAllocator::AdminAllocator(const Vector<AdminStudent> &studentList,
     : students(studentList),
       universities(universityList),
       scorer(students, universities, allowUnranked, weights),
-      seats(universities, adminSeatCounts, defaultSeats)
+      seats(universities, adminSeatCounts, defaultSeats),
+      lockedStudent(students.size(), false),
+      lockedSeat(seats.seatCount(), false)
 {
 }
 
@@ -132,7 +168,139 @@ bool AdminAllocator::setWeights(const ScoringWeights &weights)
     return scorer.setWeights(weights);
 }
 
-// Option 1: build the graph from the seat table's lines, run Hopcroft-Karp then build the result.
+bool AdminAllocator::lockPlacement(int studentIndex,
+                                   const std::string &universitySlug,
+                                   double scoreOverride,
+                                   const std::string &seatLabelOverride)
+{
+    if (!valid())
+        return false;
+    if (studentIndex < 0 || studentIndex >= students.size())
+        return false;
+    if (lockedStudent[studentIndex])
+        return false;
+
+    int universityIndex = -1;
+    for (int u = 0; u < universities.size(); ++u)
+    {
+        if (universities[u].slug == universitySlug)
+        {
+            universityIndex = u;
+            break;
+        }
+    }
+    if (universityIndex < 0)
+        return false;
+
+    const AdminUniversitySeats &uniSeats = seats.universitySeats(universityIndex);
+    if (uniSeats.totalSeats <= 0 || uniSeats.firstSeatIndex < 0)
+        return false;
+
+    int chosenSeat = -1;
+    if (!seatLabelOverride.empty())
+    {
+        for (int k = 0; k < uniSeats.totalSeats; ++k)
+        {
+            int idx = uniSeats.firstSeatIndex + k;
+            if (!lockedSeat[idx] && seats.slot(idx).label == seatLabelOverride)
+            {
+                chosenSeat = idx;
+                break;
+            }
+        }
+    }
+    if (chosenSeat < 0)
+    {
+        for (int k = 0; k < uniSeats.totalSeats; ++k)
+        {
+            int idx = uniSeats.firstSeatIndex + k;
+            if (!lockedSeat[idx])
+            {
+                chosenSeat = idx;
+                break;
+            }
+        }
+    }
+    if (chosenSeat < 0)
+        return false;
+
+    double finalScore = scoreOverride;
+    if (finalScore < 0.0)
+    {
+        finalScore = 0.0;
+        const Vector<PairResult> &pairs = scorer.pairs();
+        for (int i = 0; i < pairs.size(); ++i)
+        {
+            if (pairs[i].studentIndex == studentIndex && pairs[i].universityIndex == universityIndex)
+            {
+                finalScore = pairs[i].eligible() ? pairs[i].score : 0.0;
+                break;
+            }
+        }
+    }
+
+    LockedSeat lock;
+    lock.studentIndex = studentIndex;
+    lock.universityIndex = universityIndex;
+    lock.seatIndex = chosenSeat;
+    lock.score = finalScore;
+    lockedPlacements.push_back(lock);
+    lockedStudent[studentIndex] = true;
+    lockedSeat[chosenSeat] = true;
+    return true;
+}
+
+bool AdminAllocator::unlockPlacement(int studentIndex)
+{
+    if (studentIndex < 0 || studentIndex >= lockedStudent.size() || !lockedStudent[studentIndex])
+        return false;
+
+    int found = -1;
+    for (int i = 0; i < lockedPlacements.size(); ++i)
+    {
+        if (lockedPlacements[i].studentIndex == studentIndex)
+        {
+            found = i;
+            break;
+        }
+    }
+    if (found < 0)
+        return false;
+
+    lockedStudent[studentIndex] = false;
+    lockedSeat[lockedPlacements[found].seatIndex] = false;
+
+    Vector<LockedSeat> remaining;
+    remaining.reserve(lockedPlacements.size() - 1);
+    for (int i = 0; i < lockedPlacements.size(); ++i)
+    {
+        if (i != found)
+            remaining.push_back(lockedPlacements[i]);
+    }
+    lockedPlacements = remaining;
+    return true;
+}
+
+void AdminAllocator::clearLockedPlacements()
+{
+    lockedPlacements = Vector<LockedSeat>();
+    lockedStudent.assign(students.size(), false);
+    lockedSeat.assign(seats.seatCount(), false);
+}
+
+bool AdminAllocator::isStudentLocked(int studentIndex) const
+{
+    if (studentIndex < 0 || studentIndex >= lockedStudent.size())
+        return false;
+    return lockedStudent[studentIndex];
+}
+
+int AdminAllocator::lockedCount() const
+{
+    return lockedPlacements.size();
+}
+
+// Option 1: build the graph from the seat table's lines, exclude locked nodes, run Hopcroft-Karp then build the result.
 AdminMatchResult AdminAllocator::runMostPlaced() const
 {
     if (!valid())
@@ -140,8 +308,9 @@ AdminMatchResult AdminAllocator::runMostPlaced() const
 
     BipartiteGraph<int, int> graph;
     addEdgesToGraph(seats.buildEdges(scorer.pairs()), 0.0, graph);
+    excludeLockedFromGraph(lockedPlacements, graph);
     Vector<Pair<int, int>> matched = graph.get_max_cardinality_matching();
-    return buildResult(students, universities, seats, scorer, matched);
+    return buildResultWithLocks(students, universities, seats, scorer, lockedPlacements, matched);
 }
 
 // Option 2: Hungarian algorithm maximising the total score, with a bonus added to every
@@ -156,8 +325,9 @@ AdminMatchResult AdminAllocator::runBestFit() const
     double bonus = students.size() + 1.0;
     BipartiteGraph<int, int> graph;
     addEdgesToGraph(seats.buildEdges(scorer.pairs()), bonus, graph);
+    excludeLockedFromGraph(lockedPlacements, graph);
     Vector<Pair<int, int>> matched = graph.get_max_weight_matching();
-    return buildResult(students, universities, seats, scorer, matched);
+    return buildResultWithLocks(students, universities, seats, scorer, lockedPlacements, matched);
 }
 
 // Option 3: the same as option 2 but with NO bonus, so the Hungarian algorithm maximises the
@@ -169,8 +339,9 @@ AdminMatchResult AdminAllocator::runHighestScore() const
 
     BipartiteGraph<int, int> graph;
     addEdgesToGraph(seats.buildEdges(scorer.pairs()), 0.0, graph);
+    excludeLockedFromGraph(lockedPlacements, graph);
     Vector<Pair<int, int>> matched = graph.get_max_weight_matching();
-    return buildResult(students, universities, seats, scorer, matched);
+    return buildResultWithLocks(students, universities, seats, scorer, lockedPlacements, matched);
 }
 
 // Option 3: one Heap per university holds that university's eligible students, ordered by
@@ -184,12 +355,16 @@ AdminShortlistResult AdminAllocator::runTopCandidates(int maxPerUniversity) cons
     int universityCount = universities.size();
     const Vector<PairResult> &pairs = scorer.pairs();
 
-    // Fill the heaps: every eligible pair goes into the heap of its university.
+    // Fill the heaps: every eligible pair for unlocked students goes into its university's heap.
+    Vector<int> lockedPerUni(universityCount, 0);
+    for (int i = 0; i < lockedPlacements.size(); ++i)
+        lockedPerUni[lockedPlacements[i].universityIndex]++;
+
     Vector<Heap<PriorityItem>> heaps(universityCount, Heap<PriorityItem>());
     for (int i = 0; i < pairs.size(); ++i)
     {
         const PairResult &pair = pairs[i];
-        if (pair.eligible())
+        if (pair.eligible() && !lockedStudent[pair.studentIndex])
             heaps[pair.universityIndex].push(PriorityItem(pair.studentIndex, pair.score, pair.studentIndex));
     }
 
@@ -203,6 +378,7 @@ AdminShortlistResult AdminAllocator::runTopCandidates(int maxPerUniversity) cons
         section.name = universities[u].name;
         section.totalSeats = seats.universitySeats(u).totalSeats;
         section.seatsAssumed = seats.universitySeats(u).assumed;
+        section.lockedSeats = lockedPerUni[u];
         section.eligibleCount = heaps[u].size();
 
         // How many to list: everyone, or at most maxPerUniversity.

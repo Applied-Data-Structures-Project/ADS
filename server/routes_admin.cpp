@@ -256,6 +256,29 @@ crow::json::wvalue placementJson(const AdminPlacementRow &p)
     j["prefRank"] = p.prefRank;
     j["rankLabel"] = p.rankLabel;
     j["weight"] = p.score;
+    j["finalized"] = p.finalized;
+    j["finalizedBy"] = p.finalizedBy;
+    j["finalizedAt"] = p.finalizedAt;
+    return j;
+}
+
+crow::json::wvalue finalizedPlacementJson(const AdminFinalizedPlacement &f)
+{
+    crow::json::wvalue j;
+    j["cycle"] = f.cycle;
+    j["studentEmail"] = f.studentEmail;
+    j["studentName"] = f.studentName;
+    j["studentAucId"] = f.studentAucId;
+    j["studentMajor"] = f.studentMajor;
+    j["studentGpa"] = f.studentGpa;
+    j["universitySlug"] = f.universitySlug;
+    j["universityName"] = f.universityName;
+    j["seatLabel"] = f.seatLabel;
+    j["prefRank"] = f.prefRank;
+    j["rankLabel"] = f.rankLabel;
+    j["score"] = f.score;
+    j["finalizedBy"] = f.finalizedBy;
+    j["finalizedAt"] = f.finalizedAt;
     return j;
 }
 
@@ -284,6 +307,7 @@ crow::json::wvalue universityFillJson(const AdminUniversityFillRow &u)
     item["seatsAssumed"] = u.seatsAssumed;
     item["filledSeats"] = u.filledSeats;
     item["leftSeats"] = u.leftSeats;
+    item["finalizedSeats"] = u.finalizedSeats;
     item["demandCount"] = u.demandCount;
     item["demandRatio"] = u.demandRatio;
     if (u.hasCutoff)
@@ -413,6 +437,7 @@ void registerAdminRoutes(App &app, AppContext &ctx)
         j["totalConfiguredSeats"] = s.totalConfiguredSeats;
         j["customQuotaCount"] = s.customQuotaCount;
         j["hkMaxFeasible"] = s.hkMaxFeasible;
+        j["finalizedCount"] = s.finalizedCount;
         return crow::response(200, j);
     });
 
@@ -604,6 +629,7 @@ void registerAdminRoutes(App &app, AppContext &ctx)
         j["eligibleCount"] = r.eligibleCount;
         j["unplacedCount"] = r.unplacedCount;
         j["hkMax"] = r.hkMax;
+        j["finalizedCount"] = r.finalizedCount;
         j["firstChoiceCount"] = r.firstChoiceCount;
         j["secondChoiceCount"] = r.secondChoiceCount;
         j["thirdChoiceCount"] = r.thirdChoiceCount;
@@ -784,6 +810,105 @@ void registerAdminRoutes(App &app, AppContext &ctx)
 
         crow::json::wvalue j;
         j["deleted"] = runId;
+        return crow::response(200, j);
+    });
+
+    // GET /api/admin/finalized?cycle=<cycle>
+    CROW_ROUTE(app, "/api/admin/finalized").methods("GET"_method)
+    ([&ctx](const crow::request &req) {
+        string caller = currentUser(req);
+        if (caller.empty())
+            return jsonError(401, "Sign in with your AUC account.");
+        string cycle = queryStr(req, "cycle", "2026–27 · Fall Term");
+
+        lock_guard<mutex> guard(ctx.lock);
+        Vector<AdminFinalizedPlacement> items = ctx.admin.listFinalizedPlacements(cycle);
+
+        crow::json::wvalue j;
+        j["cycle"] = cycle;
+        j["count"] = items.size();
+        j["finalized"] = crow::json::wvalue::list();
+        for (int i = 0; i < items.size(); ++i)
+            j["finalized"][i] = finalizedPlacementJson(items[i]);
+        return crow::response(200, j);
+    });
+
+    // POST /api/admin/finalized
+    CROW_ROUTE(app, "/api/admin/finalized").methods("POST"_method)
+    ([&ctx](const crow::request &req) {
+        string caller = currentUser(req);
+        if (caller.empty())
+            return jsonError(401, "Sign in with your AUC account.");
+        auto body = crow::json::load(req.body);
+        if (!body)
+            return jsonError(400, "Invalid JSON request body.");
+
+        string cycle = jsonText(body, "cycle");
+        if (cycle.empty())
+            cycle = "2026–27 · Fall Term";
+        string studentEmail = jsonText(body, "studentEmail");
+        string universitySlug = jsonText(body, "universitySlug");
+        string seatLabel = jsonText(body, "seatLabel");
+        int prefRank = jsonInt(body, "prefRank", -1);
+        double score = jsonNumber(body, "score", 0.0);
+        string finalizedBy = jsonText(body, "finalizedBy");
+        if (finalizedBy.empty())
+            finalizedBy = caller;
+
+        if (studentEmail.empty() || universitySlug.empty())
+            return jsonError(400, "Both 'studentEmail' and 'universitySlug' are required.");
+
+        lock_guard<mutex> guard(ctx.lock);
+        AdminFinalizedPlacement created;
+        string error;
+        if (!ctx.admin.finalizePlacement(cycle, studentEmail, universitySlug, seatLabel,
+                                         prefRank, score, finalizedBy, nowText(), created, error))
+        {
+            int status = 400;
+            if (error == "Application not found." || error == "Partner university not found.")
+                status = 404;
+            else if (error.find("already finalized") != string::npos)
+                status = 409;
+            return jsonError(status, error);
+        }
+        return crow::response(200, finalizedPlacementJson(created));
+    });
+
+    // DELETE /api/admin/finalized/<email>?cycle=<cycle>
+    CROW_ROUTE(app, "/api/admin/finalized/<string>").methods("DELETE"_method)
+    ([&ctx](const crow::request &req, const string &rawEmail) {
+        string caller = currentUser(req);
+        if (caller.empty())
+            return jsonError(401, "Sign in with your AUC account.");
+        string cycle = queryStr(req, "cycle", "2026–27 · Fall Term");
+        string email = urlDecode(rawEmail);
+
+        lock_guard<mutex> guard(ctx.lock);
+        string error;
+        if (!ctx.admin.unfinalizePlacement(cycle, email, error))
+            return jsonError(404, error);
+
+        crow::json::wvalue j;
+        j["removed"] = true;
+        j["studentEmail"] = email;
+        j["cycle"] = cycle;
+        return crow::response(200, j);
+    });
+
+    // DELETE /api/admin/finalized?cycle=<cycle>
+    CROW_ROUTE(app, "/api/admin/finalized").methods("DELETE"_method)
+    ([&ctx](const crow::request &req) {
+        string caller = currentUser(req);
+        if (caller.empty())
+            return jsonError(401, "Sign in with your AUC account.");
+        string cycle = queryStr(req, "cycle", "2026–27 · Fall Term");
+
+        lock_guard<mutex> guard(ctx.lock);
+        int removed = ctx.admin.clearFinalizedPlacements(cycle);
+
+        crow::json::wvalue j;
+        j["removed"] = removed;
+        j["cycle"] = cycle;
         return crow::response(200, j);
     });
 

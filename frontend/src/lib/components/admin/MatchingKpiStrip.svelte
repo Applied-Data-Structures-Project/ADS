@@ -3,9 +3,12 @@
 
 	interface Props {
 		simulation: AdminSimulationResult;
+		finalizedCount?: number;
 	}
 
-	let { simulation }: Props = $props();
+	let { simulation, finalizedCount }: Props = $props();
+
+	const lockedTotal = $derived(finalizedCount ?? simulation.finalizedCount ?? 0);
 </script>
 
 <section
@@ -20,6 +23,12 @@
 			</span>
 			<span class="font-data text-sm text-[var(--ds-ink-muted)]">/ {simulation.eligibleCount}</span>
 		</div>
+		{#if lockedTotal > 0}
+			<div class="mt-1.5 font-data text-xs text-[var(--ds-ink-muted)]">
+				<span class="text-[var(--ds-status-success)] font-medium">{lockedTotal} finalized</span>
+				· {Math.max(0, simulation.placed - lockedTotal)} simulated
+			</div>
+		{/if}
 	</div>
 
 	<div class="px-5 py-4 min-w-0 border-l border-[var(--ds-border-hairline)] lg:border-l-0">

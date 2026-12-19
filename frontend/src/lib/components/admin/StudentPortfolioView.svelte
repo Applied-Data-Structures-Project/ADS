@@ -10,6 +10,7 @@
 	} from '#lib/admin/applications.ts';
 	import type {
 		AdminApplicationDetail,
+		AdminFinalizedPlacement,
 		AdminPartnerSummary,
 		AuditStatus
 	} from '#lib/admin/types.ts';
@@ -36,6 +37,9 @@
 				notes?: string;
 			}
 		) => Promise<void> | void;
+		finalizedPlacement?: AdminFinalizedPlacement | null;
+		finalizing?: boolean;
+		onUnfinalizePlacement?: (email: string) => void;
 	}
 
 	let {
@@ -51,7 +55,10 @@
 		onNext,
 		onOpenPartner,
 		onPreviewDoc,
-		onSaveReview
+		onSaveReview,
+		finalizedPlacement = null,
+		finalizing = false,
+		onUnfinalizePlacement
 	}: Props = $props();
 
 	const SCORE_PRESETS = [6.0, 7.5, 8.5, 9.5] as const;
@@ -265,6 +272,44 @@
 			</button>
 		</div>
 	</div>
+
+	<!-- Finalized Placement Banner -->
+	{#if finalizedPlacement}
+		<div class="rounded-[12px] border border-[color:color-mix(in_srgb,var(--ds-status-success)_32%,transparent)] bg-[var(--ds-bg-surface)] px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+			<div class="flex items-center gap-2.5 min-w-0">
+				<svg class="w-4 h-4 text-[var(--ds-status-success)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+					<rect x="4" y="11" width="16" height="9" rx="2" />
+					<path d="M8 11V7a4 4 0 0 1 8 0v4" />
+				</svg>
+				<div class="min-w-0 text-[13.5px]">
+					<span class="font-semibold text-[var(--ds-ink-primary)]">Placement Finalized:</span>
+					<button
+						type="button"
+						onclick={() => onOpenPartner(finalizedPlacement.universitySlug)}
+						class="focus-ring ml-1 font-medium text-[var(--ds-accent-navy)] hover:underline cursor-pointer"
+					>
+						{finalizedPlacement.universityName}
+					</button>
+					{#if finalizedPlacement.seatLabel}
+						<span class="font-data text-xs text-[var(--ds-ink-muted)] ml-1">({finalizedPlacement.seatLabel})</span>
+					{/if}
+					<span class="text-xs text-[var(--ds-ink-muted)] block sm:inline sm:ml-2">
+						Excluded from next simulation pool ({finalizedPlacement.cycle})
+					</span>
+				</div>
+			</div>
+			{#if onUnfinalizePlacement}
+				<button
+					type="button"
+					disabled={finalizing}
+					onclick={() => onUnfinalizePlacement(student.email)}
+					class="focus-ring h-8 px-3 rounded-[7px] border border-[var(--ds-border-hairline)] hover:border-[var(--ds-border-strong)] text-xs font-medium text-[var(--ds-ink-primary)] shrink-0 cursor-pointer disabled:opacity-45"
+				>
+					{finalizing ? 'Undoing…' : 'Undo Finalization'}
+				</button>
+			{/if}
+		</div>
+	{/if}
 
 	<!-- Identity Hero Banner -->
 	<div class="app-hero-banner relative overflow-hidden rounded-2xl px-6 py-7 sm:px-8 sm:py-8 text-white">

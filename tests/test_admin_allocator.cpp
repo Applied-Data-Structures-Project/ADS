@@ -9,6 +9,7 @@
 #include <iostream>
 #include <string>
 
+#include "bipartite.hpp"
 #include "vector.hpp"
 #include "services/admin_allocator.hpp"
 
@@ -1644,6 +1645,129 @@ static void testHighestScoreRandomAgainstBruteForce()
     }
 }
 
+static void testBipartiteExclusions()
+{
+    BipartiteGraph<std::string, std::string> g;
+    g.add_edge("Alice", "SlotA", 10.0);
+    g.add_edge("Alice", "SlotB", 5.0);
+    g.add_edge("Bob", "SlotA", 9.0);
+    g.add_edge("Bob", "SlotB", 8.0);
+
+    // Baseline: Alice->SlotA (10) + Bob->SlotB (8) = 18
+    Vector<Pair<std::string, std::string>> baseHK = g.get_max_cardinality_matching();
+    Vector<Pair<std::string, std::string>> baseHun = g.get_max_weight_matching();
+    check(baseHK.size() == 2 && baseHun.size() == 2, "bipartite exclusions: baseline matches both");
+
+    // Exclude missing nodes safely
+    check(!g.exclude_node_set1("Missing") && !g.exclude_node_set2("Missing"),
+          "bipartite exclusions: excluding unknown node returns false");
+
+    // Exclude Alice and SlotB (e.g. locked Alice->SlotB): only Bob->SlotA should remain
+    check(g.exclude_node_set1("Alice") && g.exclude_node_set2("SlotB"),
+          "bipartite exclusions: excludes Alice and SlotB");
+    check(!g.is_node_set1_active("Alice") && g.is_node_set1_active("Bob") &&
+              !g.is_node_set2_active("SlotB") && g.is_node_set2_active("SlotA"),
+          "bipartite exclusions: active flags reflect exclusion");
+
+    Vector<Pair<std::string, std::string>> subHK = g.get_max_cardinality_matching();
+    Vector<Pair<std::string, std::string>> subHun = g.get_max_weight_matching();
+    check(subHK.size() == 1 && subHK[0].first == "Bob" && subHK[0].second == "SlotA",
+          "bipartite exclusions: HK matches only remaining active pair Bob->SlotA");
+    check(subHun.size() == 1 && subHun[0].first == "Bob" && subHun[0].second == "SlotA",
+          "bipartite exclusions: Hungarian matches only remaining active pair Bob->SlotA");
+
+    // Exclude Bob too -> both solvers return empty cleanly
+    check(g.exclude_node_set1("Bob"), "bipartite exclusions: excludes Bob");
+    check(g.get_max_cardinality_matching().size() == 0,
+          "bipartite exclusions: HK empty when all Set 1 excluded");
+    check(g.get_max_weight_matching().size() == 0,
+          "bipartite exclusions: Hungarian empty when all Set 1 excluded");
+
+    // Restore via include and clear_exclusions
+    check(g.include_node_set1("Bob") && g.include_node_set1("Alice") && g.include_node_set2("SlotB"),
+          "bipartite exclusions: includes nodes back");
+    check(g.get_max_cardinality_matching().size() == 2 && g.get_max_weight_matching().size() == 2,
+          "bipartite exclusions: full matching restored after include");
+
+    g.exclude_node_set1("Alice");
+    g.clear_exclusions();
+    check(g.is_node_set1_active("Alice") && g.get_max_weight_matching().size() == 2,
+          "bipartite exclusions: clear_exclusions restores all nodes");
+}
+
+static void testAllocatorLockingAndUndo()
+{
+    Vector<AdminStudent> students;
+    Vector<AdminUniversity> universities;
+    Vector<AdminSeatCount> counts;
+    fillUsualExample(students, universities, counts);
+
+    AdminAllocator allocator(students, universities, counts, false, defaultWeights());
+    AdminMatchResult baseline = allocator.runBestFit();
+    check(baseline.valid && countPlaced(baseline) == 2 && isUnplaced(baseline, "Salma"),
+          "locking: baseline places Youssef and Laila, Salma unplaced");
+
+    // Lock Salma into uva #2 (preserving custom score 0.777) -> uva has 1 seat left for Youssef/Laila
+    check(allocator.lockPlacement(2, "uva", 0.777, "uva #2"),
+          "locking: locks Salma into uva #2");
+    check(allocator.isStudentLocked(2) && allocator.lockedCount() == 1,
+          "locking: locked state reported");
+    check(!allocator.lockPlacement(2, "uva"),
+          "locking: refuses double-locking same student");
+
+    // Check all 3 matching modes respect the lock and never exceed uva's 2 seats
+    AdminMatchResult bestLocked = allocator.runBestFit();
+    AdminMatchResult mostLocked = allocator.runMostPlaced();
+    AdminMatchResult highLocked = allocator.runHighestScore();
+    check(bestLocked.valid && mostLocked.valid && highLocked.valid,
+          "locking: all 3 matching modes valid");
+
+    int uvaBest = findUniversity(bestLocked, "uva");
+    check(uvaBest >= 0 && bestLocked.byUniversity[uvaBest].placed.size() == 2,
+          "locking: uva stays at exact capacity 2 in best_fit");
+    int salmaIdx = uvaBest >= 0 ? findPlaced(bestLocked.byUniversity[uvaBest], "Salma") : -1;
+    check(salmaIdx >= 0 && bestLocked.byUniversity[uvaBest].placed[salmaIdx].locked &&
+              bestLocked.byUniversity[uvaBest].placed[salmaIdx].seatLabel == "uva #2" &&
+              near(bestLocked.byUniversity[uvaBest].placed[salmaIdx].score, 0.777, 1e-9),
+          "locking: Salma kept locked at uva #2 with preserved score 0.777");
+    check(findPlaced(bestLocked.byUniversity[uvaBest], "Youssef") >= 0 && isUnplaced(bestLocked, "Laila"),
+          "locking: remaining seat at uva goes to highest-scoring unlocked student (Youssef)");
+    int youssefIdx = findPlaced(bestLocked.byUniversity[uvaBest], "Youssef");
+    check(youssefIdx >= 0 && !bestLocked.byUniversity[uvaBest].placed[youssefIdx].locked &&
+              bestLocked.byUniversity[uvaBest].placed[youssefIdx].seatLabel == "uva #1",
+          "locking: unlocked winner gets remaining slot uva #1 without duplicate label");
+
+    int uvaMost = findUniversity(mostLocked, "uva");
+    check(uvaMost >= 0 && mostLocked.byUniversity[uvaMost].placed.size() == 2 &&
+              findPlaced(mostLocked.byUniversity[uvaMost], "Salma") >= 0,
+          "locking: most_placed honors Salma lock and capacity");
+
+    int uvaHigh = findUniversity(highLocked, "uva");
+    check(uvaHigh >= 0 && highLocked.byUniversity[uvaHigh].placed.size() == 2 &&
+              findPlaced(highLocked.byUniversity[uvaHigh], "Salma") >= 0,
+          "locking: highest_score honors Salma lock and capacity");
+
+    // Shortlists exclude locked student Salma and report lockedSeats == 1
+    AdminShortlistResult sl = allocator.runTopCandidates(10);
+    check(sl.valid && sl.byUniversity[0].lockedSeats == 1 && sl.byUniversity[0].eligibleCount == 2,
+          "locking: shortlist excludes locked student and reports lockedSeats = 1");
+
+    // Lock second student into remaining uva seat -> uva full, locking 3rd returns false
+    check(allocator.lockPlacement(1, "uva", 0.85, ""),
+          "locking: locks Laila into last remaining seat at uva");
+    check(!allocator.lockPlacement(0, "uva", 0.90, ""),
+          "locking: refuses locking 3rd student into 2-seat university");
+
+    // Unlock Salma -> Youssef re-enters and matches freely; clearLockedPlacements restores exact baseline
+    check(allocator.unlockPlacement(2) && !allocator.unlockPlacement(2),
+          "locking: unlocks Salma once");
+    allocator.clearLockedPlacements();
+    check(allocator.lockedCount() == 0, "locking: clearLockedPlacements empties locks");
+    AdminMatchResult restored = allocator.runBestFit();
+    check(sameResult(baseline, restored),
+          "locking: clearing locks restores exact original best_fit matching");
+}
+
 int main()
 {
     testUsualExample();
@@ -1672,6 +1796,8 @@ int main()
     testHighestScoreInvalidAndEmpty();
     testHighestScoreSnapshotAndIndependence();
     testHighestScoreRandomAgainstBruteForce();
+    testBipartiteExclusions();
+    testAllocatorLockingAndUndo();
 
     if (failures == 0)
         std::cout << "All admin allocator checks passed\n";

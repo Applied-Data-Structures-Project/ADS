@@ -11,6 +11,7 @@ struct AdminPlacedStudent
     AdminStudent student;    // a COPY of the student
     std::string seatLabel;   // e.g. "uva #2"
     double score = 0.0;      // the fit score of this student at this university
+    bool locked = false;     // true if finalized (excluded from the solver pool)
 };
 
 // Everything about one university in one run.
@@ -48,6 +49,7 @@ struct AdminUniversityShortlist
     std::string name;            // full display name
     int totalSeats = 0;          // so the admin can see where the seats run out
     bool seatsAssumed = false;   // true if totalSeats is the default, not set by the admin
+    int lockedSeats = 0;         // seats already claimed by finalized placements
     int eligibleCount = 0;       // how many students are eligible here in total (the list may be shorter)
     Vector<AdminCandidate> candidates;   // best first
 };

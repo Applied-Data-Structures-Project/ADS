@@ -10,6 +10,7 @@
 	} from '#lib/admin/matchingFilters.ts';
 	import type {
 		AdminApplicationSummary,
+		AdminFinalizedPlacement,
 		AdminPartnerSummary,
 		AdminPlacementRow,
 		AdminShortlistRow,
@@ -35,12 +36,19 @@
 		groupedPlacements: GroupedPartnerPlacements[];
 		matchSearch: string;
 		matchRankFilter: 'all' | '1' | '2' | '3' | '0';
+		matchLockFilter: 'all' | 'finalized' | 'simulated';
 		matchPartnerSlug: string;
 		matchMajorFilter: string;
 		matchMinGpa: number;
 		matchSortBy: PlacementSortKey;
 		matchedPartnerOptions: { slug: string; name: string }[];
 		matchedMajorOptions: string[];
+
+		// Finalized pool state
+		finalizedPlacements: AdminFinalizedPlacement[];
+		finalizedEmailSet: Set<string>;
+		finalizingEmail: string | null;
+		clearingFinalized: boolean;
 
 		// Unplaced filter bindings & data
 		filteredUnplaced: AdminUnplacedRow[];
@@ -76,6 +84,9 @@
 		onJumpToPartnerMatched: (slug: string) => void;
 		onEnableFallbackAndRun: () => void;
 		onResetFilters: (tab: MatchResultTab) => void;
+		onFinalizePlacement: (row: AdminPlacementRow) => void;
+		onUnfinalizePlacement: (email: string) => void;
+		onClearAllFinalized: () => void;
 	}
 
 	let {
@@ -92,12 +103,18 @@
 		groupedPlacements,
 		matchSearch = $bindable(),
 		matchRankFilter = $bindable(),
+		matchLockFilter = $bindable(),
 		matchPartnerSlug = $bindable(),
 		matchMajorFilter = $bindable(),
 		matchMinGpa = $bindable(),
 		matchSortBy = $bindable(),
 		matchedPartnerOptions,
 		matchedMajorOptions,
+
+		finalizedPlacements,
+		finalizedEmailSet,
+		finalizingEmail,
+		clearingFinalized,
 
 		filteredUnplaced,
 		unplacedSearch = $bindable(),
@@ -128,11 +145,19 @@
 		onInspectPartner,
 		onJumpToPartnerMatched,
 		onEnableFallbackAndRun,
-		onResetFilters
+		onResetFilters,
+		onFinalizePlacement,
+		onUnfinalizePlacement,
+		onClearAllFinalized
 	}: Props = $props();
 
 	let mobileFiltersOpen = $state(false);
 	let expandedEmail = $state<string | null>(null);
+	let finalizedDrawerOpen = $state(false);
+
+	function isRowFinalized(row: AdminPlacementRow): boolean {
+		return Boolean(row.finalized) || finalizedEmailSet.has(row.studentEmail);
+	}
 
 	const appByEmail = $derived.by(() => {
 		const map = new Map<string, AdminApplicationSummary>();
@@ -153,6 +178,7 @@
 	const matchedActiveFilterCount = $derived(
 		(matchSearch.trim() ? 1 : 0) +
 			(matchRankFilter !== 'all' ? 1 : 0) +
+			(matchLockFilter !== 'all' ? 1 : 0) +
 			(matchPartnerSlug !== 'all' ? 1 : 0) +
 			(matchMajorFilter !== 'all' ? 1 : 0) +
 			(matchMinGpa > 0 ? 1 : 0)
@@ -339,6 +365,80 @@
 	</div>
 
 	<!-- Calm Neutral Tab Filtration Bar -->
+	{#if finalizedPlacements.length > 0}
+		<div class="border-b border-[var(--ds-border-hairline)] bg-[var(--ds-bg-subtle)]">
+			<div class="px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[13px]">
+				<div class="flex items-center gap-2 min-w-0">
+					<svg class="w-4 h-4 text-[var(--ds-status-success)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+						<rect x="4" y="11" width="16" height="9" rx="2" />
+						<path d="M8 11V7a4 4 0 0 1 8 0v4" />
+					</svg>
+					<span class="text-[var(--ds-ink-primary)] font-medium truncate">
+						<span class="font-data font-semibold">{finalizedPlacements.length}</span>
+						{finalizedPlacements.length === 1 ? 'finalized placement' : 'finalized placements'}
+					</span>
+					<span class="hidden sm:inline text-[var(--ds-ink-muted)] truncate">
+						excluded from next simulation pool
+					</span>
+				</div>
+				<div class="flex items-center gap-2 shrink-0">
+					<button
+						type="button"
+						aria-expanded={finalizedDrawerOpen}
+						onclick={() => (finalizedDrawerOpen = !finalizedDrawerOpen)}
+						class="focus-ring h-7 px-2.5 rounded-[6px] border border-[var(--ds-border-hairline)] bg-[var(--ds-bg-surface)] hover:border-[var(--ds-border-strong)] text-xs font-medium text-[var(--ds-ink-primary)] cursor-pointer"
+					>
+						{finalizedDrawerOpen ? 'Hide list' : 'Manage'}
+					</button>
+					<button
+						type="button"
+						disabled={clearingFinalized}
+						onclick={onClearAllFinalized}
+						class="focus-ring h-7 px-2.5 rounded-[6px] border border-[color:color-mix(in_srgb,var(--ds-status-critical)_32%,transparent)] text-xs font-medium text-[var(--ds-status-critical)] hover:bg-[var(--ds-bg-hover)] cursor-pointer disabled:opacity-45"
+					>
+						{clearingFinalized ? 'Clearing…' : 'Clear all'}
+					</button>
+				</div>
+			</div>
+			{#if finalizedDrawerOpen}
+				<div class="px-4 sm:px-5 pb-3 pt-1 divide-y divide-[var(--ds-border-hairline)] border-t border-[var(--ds-border-hairline)] bg-[var(--ds-bg-surface)] max-h-60 overflow-y-auto">
+					{#each finalizedPlacements as fp (fp.studentEmail)}
+						<div class="py-2 flex items-center justify-between gap-3 text-[13px]">
+							<div class="min-w-0 flex items-center gap-2 flex-wrap">
+								<button
+									type="button"
+									onclick={() => onViewInApplications(fp.studentEmail)}
+									class="focus-ring font-medium text-[var(--ds-ink-primary)] hover:underline truncate cursor-pointer"
+								>
+									{fp.studentName || fp.studentEmail}
+								</button>
+								<span class="text-[var(--ds-ink-muted)]">&rarr;</span>
+								<button
+									type="button"
+									onclick={() => onInspectPartner(fp.universitySlug)}
+									class="focus-ring text-[var(--ds-ink-secondary)] hover:text-[var(--ds-ink-primary)] hover:underline truncate cursor-pointer"
+								>
+									{fp.universityName}
+								</button>
+								{#if fp.seatLabel}
+									<span class="font-data text-xs text-[var(--ds-ink-muted)]">({fp.seatLabel})</span>
+								{/if}
+							</div>
+							<button
+								type="button"
+								disabled={finalizingEmail === fp.studentEmail}
+								onclick={() => onUnfinalizePlacement(fp.studentEmail)}
+								class="focus-ring h-7 px-2.5 rounded-[6px] border border-[var(--ds-border-hairline)] hover:border-[var(--ds-border-strong)] text-xs font-medium text-[var(--ds-ink-primary)] shrink-0 cursor-pointer disabled:opacity-45"
+							>
+								{finalizingEmail === fp.studentEmail ? 'Undoing…' : 'Undo'}
+							</button>
+						</div>
+					{/each}
+				</div>
+			{/if}
+		</div>
+	{/if}
+
 	<div class="px-4 sm:px-5 py-3.5 border-b border-[var(--ds-border-hairline)] bg-[var(--ds-bg-sidebar)] space-y-3">
 		{#if simulation.mode === 'shortlists' || matchTab === 'shortlists'}
 			<div class="flex flex-col sm:flex-row sm:items-center gap-2.5">
@@ -500,6 +600,23 @@
 							{label}
 						</button>
 					{/each}
+					{#if finalizedPlacements.length > 0}
+						<span class="h-4 w-px bg-[var(--ds-border-hairline)] mx-1 hidden sm:inline-block"></span>
+						{#each [['all', 'All Status'], ['finalized', 'Finalized'], ['simulated', 'Simulated']] as [key, label] (key)}
+							<button
+								type="button"
+								onclick={() => {
+									matchLockFilter = key as 'all' | 'finalized' | 'simulated';
+									matchPage = 1;
+								}}
+								class="focus-ring h-8 px-2.5 rounded-[6px] border text-[13px] whitespace-nowrap cursor-pointer {matchLockFilter === key
+									? 'font-semibold bg-[var(--ds-bg-surface)] text-[var(--ds-ink-primary)] border-[var(--ds-border-strong)]'
+									: 'font-medium border-transparent text-[var(--ds-ink-secondary)] hover:bg-[var(--ds-bg-hover)] hover:text-[var(--ds-ink-primary)]'}"
+							>
+								{label}
+							</button>
+						{/each}
+					{/if}
 				</div>
 
 				<div class="flex items-center gap-2 flex-wrap">
@@ -886,52 +1003,83 @@
 								<div class="divide-y divide-[var(--ds-border-hairline)]">
 									{#each g.placements as r (r.studentEmail)}
 										{@const expanded = expandedEmail === r.studentEmail}
+										{@const locked = isRowFinalized(r)}
+										{@const busy = finalizingEmail === r.studentEmail}
 										{@const bd = expanded ? computeScoreBreakdown(r, appByEmail.get(r.studentEmail), simulation.weights) : null}
 										<div>
-											<button
-												type="button"
-												aria-expanded={expanded}
-												onclick={() => toggleExpand(r.studentEmail)}
-												class="focus-ring w-full text-left px-4 py-3.5 hover:bg-[var(--ds-bg-hover)] flex items-center justify-between gap-3 cursor-pointer"
-											>
-												<div class="flex items-center gap-3 min-w-0">
-													<span
-														title={r.seatLabel}
-														class="min-w-8 h-8 px-2 rounded-[6px] border border-[var(--ds-border-hairline)] bg-[var(--ds-bg-subtle)] font-data text-xs font-semibold text-[var(--ds-ink-primary)] inline-flex items-center justify-center shrink-0"
-													>
-														{formatShortSeatLabel(r.seatLabel)}
-													</span>
-													<div class="min-w-0">
-														<div class="flex items-center gap-2 flex-wrap">
-															<span class="font-medium text-[14.5px] text-[var(--ds-ink-primary)] truncate">
-																{r.studentName}
-															</span>
-															<span class="flag-chip border {preferenceFlagClass(r.prefRank)}">
-																{r.rankLabel}
-															</span>
-														</div>
-														<div class="text-[13px] text-[var(--ds-ink-secondary)] mt-0.5 truncate">
-															{r.studentMajor}
-															<span class="font-data text-[var(--ds-ink-primary)] ml-1.5">GPA {r.studentGpa.toFixed(2)}</span>
+											<div class="px-4 py-3 hover:bg-[var(--ds-bg-hover)] flex items-center justify-between gap-2.5 transition-[background-color] duration-150">
+												<button
+													type="button"
+													aria-expanded={expanded}
+													onclick={() => toggleExpand(r.studentEmail)}
+													class="focus-ring flex-1 min-w-0 text-left flex items-center justify-between gap-3 cursor-pointer"
+												>
+													<div class="flex items-center gap-3 min-w-0">
+														<span
+															title={r.seatLabel}
+															class="min-w-8 h-8 px-2 rounded-[6px] border border-[var(--ds-border-hairline)] bg-[var(--ds-bg-subtle)] font-data text-xs font-semibold text-[var(--ds-ink-primary)] inline-flex items-center justify-center shrink-0"
+														>
+															{formatShortSeatLabel(r.seatLabel)}
+														</span>
+														<div class="min-w-0">
+															<div class="flex items-center gap-2 flex-wrap">
+																<span class="font-medium text-[14.5px] text-[var(--ds-ink-primary)] truncate">
+																	{r.studentName}
+																</span>
+																<span class="flag-chip border {preferenceFlagClass(r.prefRank)}">
+																	{r.rankLabel}
+																</span>
+																{#if locked}
+																	<span class="flag-chip border border-[color:color-mix(in_srgb,var(--ds-status-success)_32%,transparent)] text-[var(--ds-status-success)] inline-flex items-center gap-1">
+																		<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+																			<rect x="4" y="11" width="16" height="9" rx="2" />
+																			<path d="M8 11V7a4 4 0 0 1 8 0v4" />
+																		</svg>
+																		<span>Finalized</span>
+																	</span>
+																{/if}
+															</div>
+															<div class="text-[13px] text-[var(--ds-ink-secondary)] mt-0.5 truncate">
+																{r.studentMajor}
+																<span class="font-data text-[var(--ds-ink-primary)] ml-1.5">GPA {r.studentGpa.toFixed(2)}</span>
+															</div>
 														</div>
 													</div>
-												</div>
 
-												<div class="flex items-center gap-2.5 shrink-0">
-													<span class="font-data text-[14.5px] font-semibold text-[var(--ds-ink-primary)]">
-														{r.weight.toFixed(3)}
-													</span>
-													<svg
-														class="w-4 h-4 text-[var(--ds-ink-muted)] transition-transform duration-150 {expanded ? 'rotate-90' : ''}"
-														viewBox="0 0 24 24"
-														fill="none"
-														stroke="currentColor"
-														stroke-width="2"
-													>
-														<polyline points="9 18 15 12 9 6" />
-													</svg>
-												</div>
-											</button>
+													<div class="flex items-center gap-2 shrink-0">
+														<span class="font-data text-[14px] font-semibold text-[var(--ds-ink-primary)]">
+															{r.weight.toFixed(3)}
+														</span>
+														<svg
+															class="w-4 h-4 text-[var(--ds-ink-muted)] transition-transform duration-150 {expanded ? 'rotate-90' : ''}"
+															viewBox="0 0 24 24"
+															fill="none"
+															stroke="currentColor"
+															stroke-width="2"
+														>
+															<polyline points="9 18 15 12 9 6" />
+														</svg>
+													</div>
+												</button>
+
+												<button
+													type="button"
+													disabled={busy}
+													onclick={() => (locked ? onUnfinalizePlacement(r.studentEmail) : onFinalizePlacement(r))}
+													title={locked ? 'Return student and seat to next simulation pool' : 'Lock this placement out of next simulation pool'}
+													class="focus-ring h-7 px-2.5 rounded-[6px] border text-xs font-medium shrink-0 cursor-pointer transition-[background-color,border-color,color] duration-150 disabled:opacity-45 {locked
+														? 'border-[var(--ds-border-hairline)] bg-[var(--ds-bg-surface)] hover:border-[var(--ds-border-strong)] text-[var(--ds-ink-secondary)] hover:text-[var(--ds-ink-primary)]'
+														: 'border-[var(--ds-border-hairline)] bg-[var(--ds-bg-surface)] hover:border-[var(--ds-accent-navy)] text-[var(--ds-ink-primary)]'}"
+												>
+													{#if busy}
+														…
+													{:else if locked}
+														Undo
+													{:else}
+														Finalize
+													{/if}
+												</button>
+											</div>
 
 											{#if expanded && bd}
 												<div class="px-4 py-3.5 bg-[var(--ds-bg-subtle)] border-t border-[var(--ds-border-hairline)] space-y-2.5 text-[13px]">
@@ -991,12 +1139,15 @@
 								<th class="px-3 font-medium">Assigned Partner</th>
 								<th class="px-3 font-medium">Preference</th>
 								<th class="px-3 font-medium text-right">GPA</th>
-								<th class="pl-3 pr-5 font-medium text-right">Fit Score</th>
+								<th class="px-3 font-medium text-right">Fit Score</th>
+								<th class="pl-3 pr-5 font-medium text-right">Placement</th>
 							</tr>
 						</thead>
 						<tbody class="divide-y divide-[var(--ds-border-hairline)] text-[14.5px]">
 							{#each pagedMatchedRows as r (r.studentEmail)}
 								{@const expanded = expandedEmail === r.studentEmail}
+								{@const locked = isRowFinalized(r)}
+								{@const busy = finalizingEmail === r.studentEmail}
 								{@const bd = expanded ? computeScoreBreakdown(r, appByEmail.get(r.studentEmail), simulation.weights) : null}
 								<tr class="h-[54px] hover:bg-[var(--ds-bg-hover)]">
 									<td class="pl-5 pr-3 py-2.5 min-w-0">
@@ -1041,11 +1192,41 @@
 										</span>
 									</td>
 									<td class="px-3 py-2.5 text-right font-data text-[var(--ds-ink-primary)]">{r.studentGpa.toFixed(2)}</td>
-									<td class="pl-3 pr-5 py-2.5 text-right font-data font-semibold text-[var(--ds-ink-primary)]">{r.weight.toFixed(3)}</td>
+									<td class="px-3 py-2.5 text-right font-data font-semibold text-[var(--ds-ink-primary)]">{r.weight.toFixed(3)}</td>
+									<td class="pl-3 pr-5 py-2.5 text-right whitespace-nowrap">
+										{#if locked}
+											<div class="inline-flex items-center justify-end gap-1.5">
+												<span class="flag-chip border border-[color:color-mix(in_srgb,var(--ds-status-success)_32%,transparent)] text-[var(--ds-status-success)] inline-flex items-center gap-1">
+													<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+														<rect x="4" y="11" width="16" height="9" rx="2" />
+														<path d="M8 11V7a4 4 0 0 1 8 0v4" />
+													</svg>
+													<span>Finalized</span>
+												</span>
+												<button
+													type="button"
+													disabled={busy}
+													onclick={() => onUnfinalizePlacement(r.studentEmail)}
+													class="focus-ring h-7 px-2 rounded-[6px] border border-[var(--ds-border-hairline)] hover:border-[var(--ds-border-strong)] text-xs font-medium text-[var(--ds-ink-secondary)] hover:text-[var(--ds-ink-primary)] cursor-pointer disabled:opacity-45"
+												>
+													{busy ? '…' : 'Undo'}
+												</button>
+											</div>
+										{:else}
+											<button
+												type="button"
+												disabled={busy}
+												onclick={() => onFinalizePlacement(r)}
+												class="focus-ring h-7 px-2.5 rounded-[6px] border border-[var(--ds-border-hairline)] hover:border-[var(--ds-accent-navy)] text-xs font-medium text-[var(--ds-ink-primary)] cursor-pointer disabled:opacity-45"
+											>
+												{busy ? '…' : 'Finalize'}
+											</button>
+										{/if}
+									</td>
 								</tr>
 								{#if expanded && bd}
 									<tr>
-										<td colspan="6" class="p-0">
+										<td colspan="7" class="p-0">
 											<div class="px-5 py-4 bg-[var(--ds-bg-subtle)] space-y-2.5 text-[13px]">
 												<div class="flex flex-wrap items-center justify-between gap-2">
 													<span class="font-semibold text-[var(--ds-ink-primary)]">
@@ -1090,6 +1271,8 @@
 				<div class="md:hidden p-3 space-y-2.5 bg-[var(--ds-bg-canvas)]">
 					{#each pagedMatchedRows as r (r.studentEmail)}
 						{@const expanded = expandedEmail === r.studentEmail}
+						{@const locked = isRowFinalized(r)}
+						{@const busy = finalizingEmail === r.studentEmail}
 						{@const bd = expanded ? computeScoreBreakdown(r, appByEmail.get(r.studentEmail), simulation.weights) : null}
 						<article class="rounded-[10px] border border-[var(--ds-border-hairline)] bg-[var(--ds-bg-surface)] overflow-hidden">
 							<button
@@ -1112,6 +1295,31 @@
 									</span>
 								</div>
 							</button>
+							<div class="px-4 py-2.5 border-t border-[var(--ds-border-hairline)] flex items-center justify-between gap-2 text-xs">
+								{#if locked}
+									<span class="flag-chip border border-[color:color-mix(in_srgb,var(--ds-status-success)_32%,transparent)] text-[var(--ds-status-success)]">
+										Finalized
+									</span>
+									<button
+										type="button"
+										disabled={busy}
+										onclick={() => onUnfinalizePlacement(r.studentEmail)}
+										class="focus-ring h-8 px-3 rounded-[6px] border border-[var(--ds-border-hairline)] text-xs font-medium text-[var(--ds-ink-primary)] cursor-pointer disabled:opacity-45"
+									>
+										{busy ? 'Undoing…' : 'Undo'}
+									</button>
+								{:else}
+									<span class="text-[var(--ds-ink-muted)]">Simulated</span>
+									<button
+										type="button"
+										disabled={busy}
+										onclick={() => onFinalizePlacement(r)}
+										class="focus-ring h-8 px-3 rounded-[6px] border border-[var(--ds-border-hairline)] text-xs font-medium text-[var(--ds-ink-primary)] cursor-pointer disabled:opacity-45"
+									>
+										{busy ? 'Finalizing…' : 'Finalize'}
+									</button>
+								{/if}
+							</div>
 							{#if expanded && bd}
 								<div class="px-4 py-3 bg-[var(--ds-bg-subtle)] border-t border-[var(--ds-border-hairline)] space-y-2 text-[13px]">
 									<div class="flex justify-between items-center">
@@ -1229,6 +1437,9 @@
 								<div class="flex justify-between text-[13px] font-data text-[var(--ds-ink-secondary)]">
 									<span>
 										Seats Filled: <strong class="text-[var(--ds-ink-primary)]">{u.filledSeats} / {u.totalSeats}</strong> ({pct}%)
+										{#if (u.finalizedSeats ?? 0) > 0}
+											<span class="ml-1.5 text-[var(--ds-status-success)]">· {u.finalizedSeats} finalized</span>
+										{/if}
 									</span>
 									<span>
 										Cutoff: <strong class="text-[var(--ds-ink-primary)]">{u.cutoffScore !== null ? u.cutoffScore.toFixed(3) : '—'}</strong>

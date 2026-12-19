@@ -100,6 +100,7 @@ sqlite3 *openAdminTestDb()
     CHECK(runSqlFile(db, root + "/db/migrations/003_students.sql"), "apply 003_students.sql");
     CHECK(runSqlFile(db, root + "/db/migrations/004_discovery.sql"), "apply 004_discovery.sql");
     CHECK(runSqlFile(db, root + "/db/migrations/005_admin.sql"), "apply 005_admin.sql");
+    CHECK(runSqlFile(db, root + "/db/migrations/007_admin_finalized_placements.sql"), "apply 007_admin_finalized_placements.sql");
 
     // Seed 155 realistic universities matching our flagship slugs + broad pool
     const char *flagships[10][6] = {
@@ -322,10 +323,106 @@ int main()
           "only Run #2 remains after deleting Run #1");
     CHECK(!admin.deleteRun(999999, err), "deleting missing run returns false");
 
-    // 6. Clean clear of demo data must keep real.student@aucegypt.edu intact
+    // 6. Finalize & Undo individual placements across simulations, guards, cycle isolation, and demo cleanup
+    req.cycle = "2026–27 · Fall Term";
+    req.mode = "best_fit";
+    req.weights = {0.65, 0.45, 0.35, 0.20};
+    AdminSimulationResult beforeLock = admin.simulate(req);
+    CHECK(beforeLock.valid && beforeLock.placements.size() > 0, "baseline simulation before finalization succeeds");
+
+    // Finalize real student at aarhus-university (explicitly separate from demo students)
+    AdminFinalizedPlacement lockedReal;
+    CHECK(admin.finalizePlacement("2026–27 · Fall Term", "real.student@aucegypt.edu",
+                                  "aarhus-university", "aarhus-university #1", 1, 0.912,
+                                  "n.hassan@aucegypt.edu", "2026-11-22T12:22:00", lockedReal, err),
+          "finalizes real student placement at aarhus-university");
+    CHECK(lockedReal.studentName == "Nour Ali" && lockedReal.universitySlug == "aarhus-university",
+          "finalized placement hydrates live student info");
+
+    // Also finalize 1 demo student from beforeLock (pick one at a different uni so easy to verify cleanup)
+    std::string demoEmail;
+    std::string demoSlug;
+    for (int i = 0; i < beforeLock.placements.size(); ++i)
+    {
+        if (beforeLock.placements[i].studentEmail != "real.student@aucegypt.edu" &&
+            beforeLock.placements[i].universitySlug != "aarhus-university")
+        {
+            demoEmail = beforeLock.placements[i].studentEmail;
+            demoSlug = beforeLock.placements[i].universitySlug;
+            break;
+        }
+    }
+    AdminFinalizedPlacement lockedDemo;
+    CHECK(!demoEmail.empty() && admin.finalizePlacement("2026–27 · Fall Term", demoEmail,
+                                                        demoSlug, "", -1, 0.80,
+                                                        "n.hassan@aucegypt.edu", "2026-11-22T12:22:30",
+                                                        lockedDemo, err),
+          "finalizes a demo student placement");
+
+    // Re-simulate with heavily shifted weights: both finalized students must stay locked
+    req.weights = {0.05, 0.95, 0.0, 0.0};
+    AdminSimulationResult afterLock = admin.simulate(req);
+    CHECK(afterLock.valid && afterLock.finalizedCount == 2 && afterLock.placedCount == afterLock.hkMax,
+          "re-simulation honors 2 finalized placements and keeps best_fit == hkMax");
+    bool realStillLocked = false;
+    for (int i = 0; i < afterLock.placements.size(); ++i)
+    {
+        if (afterLock.placements[i].studentEmail == "real.student@aucegypt.edu" &&
+            afterLock.placements[i].finalized &&
+            afterLock.placements[i].universitySlug == "aarhus-university")
+            realStillLocked = true;
+    }
+    CHECK(realStillLocked, "real student remains finalized at aarhus-university after weight shift");
+
+    // Cycle isolation: Spring Term should have 0 finalized placements
+    Vector<AdminFinalizedPlacement> springFin = admin.listFinalizedPlacements("2026–27 · Spring Term");
+    CHECK(springFin.size() == 0, "Fall finalized placements do not leak into Spring cycle");
+
+    // Guards: cannot lower seat quota below finalized count; cannot mark finalized student Ineligible/Draft
+    AdminPartnerDetail badSeatOut;
+    CHECK(!admin.setPartnerSeats("aarhus-university", 0, "2026-11-22T12:23:00", badSeatOut, err),
+          "guard prevents lowering seat quota below finalized placement count");
+    AdminReviewUpdate badRev;
+    badRev.status = "Ineligible";
+    AdminApplicationRow badAppOut;
+    CHECK(!admin.updateApplicationReview("real.student@aucegypt.edu", badRev, "2026-11-22T12:23:30", badAppOut, err),
+          "guard prevents marking finalized student Ineligible");
+
+    // Finalized students still appear normally in listApplications()
+    AdminApplicationFilter fullAf;
+    int fullCount = 0;
+    Vector<AdminApplicationRow> allAppsNow = admin.listApplications(fullAf, fullCount);
+    bool realVisibleInApps = false;
+    for (int i = 0; i < allAppsNow.size(); ++i)
+    {
+        if (allAppsNow[i].studentEmail == "real.student@aucegypt.edu")
+            realVisibleInApps = true;
+    }
+    CHECK(fullCount == 501 && realVisibleInApps, "finalized student remains fully visible in Applications");
+
+    // Undo demo finalized placement cleanly
+    CHECK(admin.unfinalizePlacement("2026–27 · Fall Term", demoEmail, err),
+          "unfinalizes demo student placement");
+    CHECK(!admin.unfinalizePlacement("2026–27 · Fall Term", demoEmail, err),
+          "unfinalizing already-unlocked placement returns false");
+
+    // Re-lock demo student briefly to confirm clearDemoCohort cleans up demo locks while keeping real locks
+    CHECK(admin.finalizePlacement("2026–27 · Fall Term", demoEmail, demoSlug, "", -1, 0.80,
+                                  "n.hassan@aucegypt.edu", "2026-11-22T12:23:45", lockedDemo, err),
+          "re-finalizes demo student before demo clear");
+
+    // 7. Clean clear of demo data must keep real.student@aucegypt.edu and its finalized placement intact
     int removed = 0;
     CHECK(admin.clearDemoCohort(removed, err), "clears demo cohort cleanly");
     CHECK(removed == 500, "removed exactly 500 demo records");
+    Vector<AdminFinalizedPlacement> finAfterClear = admin.listFinalizedPlacements("2026–27 · Fall Term");
+    CHECK(finAfterClear.size() == 1 && finAfterClear[0].studentEmail == "real.student@aucegypt.edu",
+          "clearDemoCohort deletes demo finalized locks and preserves real finalized lock");
+
+    // Clear remaining finalized placements for cycle
+    int clearedFin = admin.clearFinalizedPlacements("2026–27 · Fall Term");
+    CHECK(clearedFin == 1 && admin.listFinalizedPlacements("2026–27 · Fall Term").size() == 0,
+          "clearFinalizedPlacements removes remaining cycle locks");
 
     AdminApplicationFilter af;
     int remainingTotal = 0;

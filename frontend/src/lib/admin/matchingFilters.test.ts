@@ -308,4 +308,45 @@ describe('matchingFilters', () => {
 		expect(formatShortSeatLabel('')).toBe('#1');
 		expect(formatShortSeatLabel('   ')).toBe('#1');
 	});
+
+	it('filters placements by lockFilter and tracks finalizedCount per partner group', () => {
+		const mixed: AdminPlacementRow[] = SAMPLE_PLACEMENTS.map((p) =>
+			p.studentEmail === 'maya@aucegypt.edu' ? { ...p, finalized: true } : { ...p, finalized: false }
+		);
+
+		const lockedOnly = filterAndSortPlacements(mixed, {
+			search: '',
+			prefRank: 'all',
+			lockFilter: 'finalized',
+			partnerSlug: 'all',
+			major: 'all',
+			minGpa: 0,
+			sort: 'score_desc'
+		});
+		expect(lockedOnly.map((p) => p.studentEmail)).toEqual(['maya@aucegypt.edu']);
+
+		const simulatedOnly = filterAndSortPlacements(mixed, {
+			search: '',
+			prefRank: 'all',
+			lockFilter: 'simulated',
+			partnerSlug: 'all',
+			major: 'all',
+			minGpa: 0,
+			sort: 'score_desc'
+		});
+		expect(simulatedOnly).toHaveLength(3);
+		expect(simulatedOnly.some((p) => p.studentEmail === 'maya@aucegypt.edu')).toBe(false);
+
+		const groups = groupPlacementsByPartner(
+			simulatedOnly,
+			mixed,
+			SAMPLE_FILLS,
+			SAMPLE_PARTNERS,
+			'score_desc'
+		);
+		const sp = groups.find((g) => g.slug === 'sciences-po');
+		expect(sp).toBeDefined();
+		expect(sp!.finalizedCount).toBe(1);
+		expect(sp!.totalPlacedAtPartner).toBe(2);
+	});
 });
