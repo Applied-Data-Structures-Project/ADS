@@ -60,6 +60,14 @@ public:
     // maxPerUniversity limits how many are listed per university (0 or less = everyone).
     AdminShortlistResult runTopCandidates(int maxPerUniversity) const;
 
+    // Minimum check: does the normal run of the chosen option (1, 2 or 4) and returns its
+    // result UNCHANGED, plus, for every university with a minimum above 0, whether the
+    // minimum was met and, if not, which students could fill it and what it would cost them.
+    // Nobody is moved. Unknown slugs are ignored; a minimum below 0 or above the
+    // university's seat count makes the whole report invalid.
+    AdminMinimumReport runWithMinimumCheck(AllocationOption option,
+                                           const Vector<AdminSeatMinimum> &minimums) const;
+
 private:
     struct LockedSeat
     {
