@@ -24,7 +24,9 @@
 		| 'logout'
 		| 'plus'
 		| 'book'
-		| 'download';
+		| 'download'
+		| 'undo'
+		| 'redo';
 </script>
 
 <script lang="ts">
@@ -130,5 +132,11 @@
 		<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
 		<polyline points="7 10 12 15 17 10" />
 		<line x1="12" y1="15" x2="12" y2="3" />
+	{:else if name === 'undo'}
+		<path d="M3 7v6h6" />
+		<path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" />
+	{:else if name === 'redo'}
+		<path d="M21 7v6h-6" />
+		<path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7" />
 	{/if}
 </svg>

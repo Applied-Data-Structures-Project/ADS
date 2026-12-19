@@ -5,6 +5,11 @@
 	import CompareTray from "#lib/components/student/CompareTray.svelte";
 	import UniversityCard from "#lib/components/shared/UniversityCard.svelte";
 	import { catalog } from "#lib/explore/catalog.svelte.ts";
+	import {
+		competitionBadgeClass,
+		competitionLabel,
+		formatDemandSummary,
+	} from "#lib/explore/demand.ts";
 	import { evaluateUniversityEligibility } from "#lib/explore/eligibility.ts";
 	import {
 		eligibilityPillTone,
@@ -181,6 +186,7 @@
 	onMount(() => {
 		recent = recentSlugs();
 		void catalog.load();
+		if (!discovery.demandLoaded) void discovery.loadDemand();
 		loadQsRankings()
 			.then((matches) => (rankings = matches))
 			.catch(() => (rankings = {}));
@@ -467,6 +473,7 @@
 			{#each filtered.slice(0, showCount) as uni (uni.slug)}
 				{@const elig = eligibilityFor(uni)}
 				{@const eligTone = eligibilityPillTone(elig.status)}
+				{@const demand = discovery.demandOf(uni.slug)}
 				<UniversityCard
 					slug={uni.slug}
 					officialName={uni.official_name.value ?? "University"}
@@ -491,6 +498,18 @@
 						</span>
 					{/snippet}
 					{#snippet afterPills()}
+						{#if demand}
+							<div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] min-w-0">
+								<span class="text-ink-secondary font-data truncate">
+									{formatDemandSummary(demand)}
+								</span>
+								<span
+									class="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold {competitionBadgeClass(demand.competition)}"
+								>
+									{competitionLabel(demand.competition)}
+								</span>
+							</div>
+						{/if}
 						{#if elig.status === "ineligible"}
 							<p class="mt-2 text-[11px] font-medium text-[#ba1a1a]">
 								{elig.reason}

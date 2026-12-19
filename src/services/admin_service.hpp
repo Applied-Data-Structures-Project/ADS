@@ -36,6 +36,7 @@ public:
                          const std::string &now,
                          AdminPartnerDetail &out,
                          std::string &error);
+    Vector<AdminPartnerDemand> listPartnerDemand() const;
 
     // Student applications & eligibility audit.
     Vector<AdminApplicationRow> listApplications(const AdminApplicationFilter &filter,

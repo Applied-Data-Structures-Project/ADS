@@ -29,6 +29,36 @@ export interface TransferEquivalencyItem {
 	hasEquivalent: boolean;
 }
 
+export interface ReverseCoursePartnerInput {
+	slug: string;
+	name: string;
+	country?: string;
+	city?: string;
+	region?: string;
+}
+
+export interface ReverseCourseQueryMatch {
+	query: string;
+	matchedCount: number;
+	matches: TransferEquivalencyItem[];
+}
+
+export interface ReverseCoursePartnerResult {
+	slug: string;
+	name: string;
+	country: string;
+	city: string;
+	region: string;
+	bannerMapped: boolean;
+	bannerInstCode: string;
+	bannerInstName: string;
+	catalogSize: number;
+	matchedCourseCount: number;
+	totalMatches: number;
+	queryMatches: ReverseCourseQueryMatch[];
+	error?: string;
+}
+
 /** Decode common HTML entities and strip Banner inline formatting tags (e.g. <b><u>OR</u></b>). */
 export function cleanBannerHtml(raw: string): string {
 	if (!raw) return '';
@@ -228,5 +258,129 @@ export function filterEquivalencies(
 			return true;
 		}
 		return false;
+	});
+}
+
+const MAX_REVERSE_COURSES = 5;
+const MAX_REVERSE_QUERY_LEN = 120;
+const MAX_MATCHES_PER_COURSE = 5;
+
+/**
+ * Parse and sanitize up to 5 distinct AUC course queries for reverse Banner search.
+ * Trims entries, ignores strings shorter than 2 chars, caps length at 120 chars,
+ * and deduplicates case-insensitively.
+ */
+export function parseRequestedAucCourses(rawInputs: unknown): string[] {
+	if (!Array.isArray(rawInputs)) return [];
+	const seen = new Set<string>();
+	const out: string[] = [];
+
+	for (const item of rawInputs) {
+		if (typeof item !== 'string') continue;
+		const trimmed = item.trim().slice(0, MAX_REVERSE_QUERY_LEN).trim();
+		if (trimmed.length < 2) continue;
+		const key = trimmed.toLowerCase();
+		if (seen.has(key)) continue;
+		seen.add(key);
+		out.push(trimmed);
+		if (out.length >= MAX_REVERSE_COURSES) break;
+	}
+
+	return out;
+}
+
+/**
+ * Evaluate a single partner university's Banner catalog against requested AUC courses.
+ * Only approved equivalents (`hasEquivalent === true`) count as matches. Keeps up to
+ * 5 sample matches per query while reporting the full `matchedCount`.
+ */
+export function evaluatePartnerForAucCourses(
+	partner: ReverseCoursePartnerInput,
+	bannerInst: BannerInstitution | null,
+	catalog: TransferEquivalencyItem[],
+	requestedCourses: string[],
+	error?: string
+): ReverseCoursePartnerResult {
+	const base = {
+		slug: partner.slug.trim(),
+		name: partner.name.trim(),
+		country: partner.country?.trim() ?? '',
+		city: partner.city?.trim() ?? '',
+		region: partner.region?.trim() ?? '',
+		bannerMapped: bannerInst !== null,
+		bannerInstCode: bannerInst?.code ?? '',
+		bannerInstName: bannerInst?.name ?? '',
+		catalogSize: bannerInst ? catalog.length : 0
+	};
+
+	if (error) {
+		return {
+			...base,
+			matchedCourseCount: 0,
+			totalMatches: 0,
+			queryMatches: requestedCourses.map((query) => ({
+				query,
+				matchedCount: 0,
+				matches: []
+			})),
+			error
+		};
+	}
+
+	if (!bannerInst) {
+		return {
+			...base,
+			matchedCourseCount: 0,
+			totalMatches: 0,
+			queryMatches: requestedCourses.map((query) => ({
+				query,
+				matchedCount: 0,
+				matches: []
+			}))
+		};
+	}
+
+	let matchedCourseCount = 0;
+	let totalMatches = 0;
+	const queryMatches: ReverseCourseQueryMatch[] = requestedCourses.map((query) => {
+		const matched = filterEquivalencies(catalog, query, 'auc').filter((c) => c.hasEquivalent);
+		if (matched.length > 0) matchedCourseCount += 1;
+		totalMatches += matched.length;
+		return {
+			query,
+			matchedCount: matched.length,
+			matches: matched.slice(0, MAX_MATCHES_PER_COURSE)
+		};
+	});
+
+	return {
+		...base,
+		matchedCourseCount,
+		totalMatches,
+		queryMatches
+	};
+}
+
+/**
+ * Return a new array of reverse-search partner results sorted by:
+ * 1. distinct matched AUC courses desc
+ * 2. total matching equivalencies desc
+ * 3. Banner-mapped status desc
+ * 4. university name asc
+ */
+export function rankReversePartnerResults(
+	results: ReverseCoursePartnerResult[]
+): ReverseCoursePartnerResult[] {
+	return [...results].sort((a, b) => {
+		if (b.matchedCourseCount !== a.matchedCourseCount) {
+			return b.matchedCourseCount - a.matchedCourseCount;
+		}
+		if (b.totalMatches !== a.totalMatches) {
+			return b.totalMatches - a.totalMatches;
+		}
+		if (b.bannerMapped !== a.bannerMapped) {
+			return b.bannerMapped ? 1 : -1;
+		}
+		return a.name.localeCompare(b.name);
 	});
 }

@@ -1,14 +1,19 @@
 // routes_course_plan.cpp
 // Draft List of Courses for Study Abroad routes:
-//   GET    /api/course-plans          list all saved course plans for the signed-in student
-//   PUT    /api/course-plans/<slug>   save/replace the draft course plan for one host university
-//   DELETE /api/course-plans/<slug>   delete the draft course plan for one host university
+//   GET    /api/course-plans               list all saved course plans for the signed-in student
+//   PUT    /api/course-plans/<slug>        save/replace the draft course plan for one host university
+//   DELETE /api/course-plans/<slug>        delete the draft course plan for one host university
+//   POST   /api/course-plans/<slug>/undo   pop the undo Stack and restore the previous draft
+//   POST   /api/course-plans/<slug>/redo   pop the redo Stack and re-apply an undone draft
 
 #include "app_context.hpp"
 
 using namespace std;
 
-static crow::json::wvalue planJson(const CoursePlan& p) {
+static crow::json::wvalue planJson(const CoursePlanService& svc, const CoursePlan& p) {
+    int undos = svc.undoCount(p.studentEmail, p.universitySlug);
+    int redos = svc.redoCount(p.studentEmail, p.universitySlug);
+
     crow::json::wvalue j;
     j["universitySlug"] = p.universitySlug;
     j["universityName"] = p.universityName;
@@ -16,6 +21,10 @@ static crow::json::wvalue planJson(const CoursePlan& p) {
     j["bannerInstName"] = p.bannerInstName;
     j["studyTerm"] = p.studyTerm;
     j["updatedAt"] = p.updatedAt;
+    j["undoCount"] = undos;
+    j["redoCount"] = redos;
+    j["canUndo"] = undos > 0;
+    j["canRedo"] = redos > 0;
     j["courses"] = crow::json::wvalue::list();
     for (int i = 0; i < p.courses.size(); i++) {
         crow::json::wvalue c;
@@ -34,7 +43,7 @@ static crow::json::wvalue allPlansJson(const CoursePlanService& svc, const strin
     crow::json::wvalue body;
     body["plans"] = crow::json::wvalue::list();
     for (int i = 0; i < plans.size(); i++) {
-        body["plans"][i] = planJson(plans[i]);
+        body["plans"][i] = planJson(svc, plans[i]);
     }
     return body;
 }
@@ -96,7 +105,45 @@ void registerCoursePlanRoutes(App& app, AppContext& ctx) {
 
         crow::json::wvalue res = allPlansJson(ctx.coursePlans, email);
         if (const CoursePlan* saved = ctx.coursePlans.find(email, slug)) {
-            res["plan"] = planJson(*saved);
+            res["plan"] = planJson(ctx.coursePlans, *saved);
+        }
+        return crow::response(200, res);
+    });
+
+    // POST /api/course-plans/<slug>/undo
+    CROW_ROUTE(app, "/api/course-plans/<string>/undo").methods("POST"_method)
+    ([&ctx](const crow::request& req, const string& slug) {
+        string email = currentUser(req);
+        if (email.empty()) return jsonError(401, "Sign in with your AUC account.");
+
+        lock_guard<mutex> guard(ctx.lock);
+        string error;
+        if (!ctx.coursePlans.undo(email, slug, nowText(), error)) {
+            return jsonError(409, error);
+        }
+
+        crow::json::wvalue res = allPlansJson(ctx.coursePlans, email);
+        if (const CoursePlan* restored = ctx.coursePlans.find(email, slug)) {
+            res["plan"] = planJson(ctx.coursePlans, *restored);
+        }
+        return crow::response(200, res);
+    });
+
+    // POST /api/course-plans/<slug>/redo
+    CROW_ROUTE(app, "/api/course-plans/<string>/redo").methods("POST"_method)
+    ([&ctx](const crow::request& req, const string& slug) {
+        string email = currentUser(req);
+        if (email.empty()) return jsonError(401, "Sign in with your AUC account.");
+
+        lock_guard<mutex> guard(ctx.lock);
+        string error;
+        if (!ctx.coursePlans.redo(email, slug, nowText(), error)) {
+            return jsonError(409, error);
+        }
+
+        crow::json::wvalue res = allPlansJson(ctx.coursePlans, email);
+        if (const CoursePlan* restored = ctx.coursePlans.find(email, slug)) {
+            res["plan"] = planJson(ctx.coursePlans, *restored);
         }
         return crow::response(200, res);
     });

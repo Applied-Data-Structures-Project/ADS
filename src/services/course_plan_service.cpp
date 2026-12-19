@@ -1,5 +1,5 @@
 // course_plan_service.cpp
-// In-memory HashMap + Vector store with SQLite persistence for Draft Course Lists.
+// In-memory HashMap + Vector + Stack store with SQLite persistence for Draft Course Lists.
 
 #include "services/course_plan_service.hpp"
 #include "mergesort.hpp"
@@ -29,6 +29,60 @@ string CoursePlanService::lower(const string& s) {
     return out;
 }
 
+bool CoursePlanService::plansEqual(const CoursePlan& a, const CoursePlan& b) {
+    if (a.universityName != b.universityName ||
+        a.bannerInstCode != b.bannerInstCode ||
+        a.bannerInstName != b.bannerInstName ||
+        a.studyTerm != b.studyTerm ||
+        a.courses.size() != b.courses.size()) {
+        return false;
+    }
+    for (int i = 0; i < a.courses.size(); i++) {
+        const PlannedCourse& ca = a.courses[i];
+        const PlannedCourse& cb = b.courses[i];
+        if (ca.hostCourseCode != cb.hostCourseCode ||
+            ca.hostCourseTitle != cb.hostCourseTitle ||
+            ca.aucEquivalent != cb.aucEquivalent ||
+            ca.effectiveTerm != cb.effectiveTerm ||
+            ca.source != cb.source) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void CoursePlanService::pushBounded(Stack<CoursePlan>& stack, const CoursePlan& snapshot) {
+    if (stack.size() >= MAX_HISTORY_PER_PLAN) {
+        // Move all but the oldest (bottom) entry through a temporary stack to preserve LIFO order.
+        Stack<CoursePlan> reversed;
+        while (!stack.empty()) {
+            reversed.push(stack.top());
+            stack.pop();
+        }
+        // Drop the oldest entry now sitting on top of `reversed`.
+        if (!reversed.empty()) reversed.pop();
+        while (!reversed.empty()) {
+            stack.push(reversed.top());
+            reversed.pop();
+        }
+    }
+    stack.push(snapshot);
+}
+
+void CoursePlanService::ensureSlugListed(const string& normEmail, const string& slug) {
+    Vector<string>* list = slugsByStudent.get(normEmail);
+    if (!list) {
+        Vector<string> fresh;
+        fresh.push_back(slug);
+        slugsByStudent.insert(normEmail, fresh);
+        return;
+    }
+    for (int i = 0; i < list->size(); i++) {
+        if ((*list)[i] == slug) return;
+    }
+    list->push_back(slug);
+}
+
 void CoursePlanService::loadAll() {
     Vector<CoursePlan> all = repo.loadAll();
     for (int i = 0; i < all.size(); i++) {
@@ -38,19 +92,8 @@ void CoursePlanService::loadAll() {
         if (p.studentEmail.empty() || p.universitySlug.empty()) continue;
 
         string key = makeKey(p.studentEmail, p.universitySlug);
-        bool existed = plansByKey.search(key);
         plansByKey.insert(key, p);
-
-        if (!existed) {
-            Vector<string>* list = slugsByStudent.get(p.studentEmail);
-            if (!list) {
-                Vector<string> fresh;
-                fresh.push_back(p.universitySlug);
-                slugsByStudent.insert(p.studentEmail, fresh);
-            } else {
-                list->push_back(p.universitySlug);
-            }
-        }
+        ensureSlugListed(p.studentEmail, p.universitySlug);
     }
 }
 
@@ -124,21 +167,115 @@ bool CoursePlanService::savePlan(const CoursePlan& input, const string& now, str
     }
 
     string key = makeKey(clean.studentEmail, clean.universitySlug);
-    bool existed = plansByKey.search(key);
-    plansByKey.insert(key, clean);
+    const CoursePlan* existing = plansByKey.get(key);
+    bool changed = false;
+    CoursePlan previous;
 
-    if (!existed) {
-        Vector<string>* list = slugsByStudent.get(clean.studentEmail);
-        if (!list) {
-            Vector<string> fresh;
-            fresh.push_back(clean.universitySlug);
-            slugsByStudent.insert(clean.studentEmail, fresh);
-        } else {
-            list->push_back(clean.universitySlug);
-        }
+    if (existing != nullptr) {
+        previous = *existing;
+        changed = !plansEqual(previous, clean);
+    } else {
+        previous.studentEmail = clean.studentEmail;
+        previous.universitySlug = clean.universitySlug;
+        previous.universityName = clean.universityName;
+        previous.bannerInstCode = clean.bannerInstCode;
+        previous.bannerInstName = clean.bannerInstName;
+        previous.studyTerm = clean.studyTerm;
+        changed = true;
     }
 
+    if (changed) {
+        pushBounded(undoByKey[key], previous);
+        redoByKey[key].clear();
+    }
+
+    plansByKey.insert(key, clean);
+    ensureSlugListed(clean.studentEmail, clean.universitySlug);
     return true;
+}
+
+bool CoursePlanService::undo(const string& email, const string& universitySlug,
+                             const string& now, string& error) {
+    string normEmail = lower(trim(email));
+    string slug = trim(universitySlug);
+    if (normEmail.empty() || slug.empty()) {
+        error = "University slug is required.";
+        return false;
+    }
+
+    string key = makeKey(normEmail, slug);
+    Stack<CoursePlan>* undoStack = undoByKey.get(key);
+    if (!undoStack || undoStack->empty()) {
+        error = "Nothing to undo.";
+        return false;
+    }
+
+    CoursePlan restored = undoStack->top();
+    restored.studentEmail = normEmail;
+    restored.universitySlug = slug;
+    restored.updatedAt = now;
+
+    if (!repo.upsertPlan(restored)) {
+        error = "Could not restore the previous course plan in the database.";
+        return false;
+    }
+
+    const CoursePlan* current = plansByKey.get(key);
+    if (current != nullptr) {
+        pushBounded(redoByKey[key], *current);
+    }
+    undoStack->pop();
+
+    plansByKey.insert(key, restored);
+    ensureSlugListed(normEmail, slug);
+    return true;
+}
+
+bool CoursePlanService::redo(const string& email, const string& universitySlug,
+                             const string& now, string& error) {
+    string normEmail = lower(trim(email));
+    string slug = trim(universitySlug);
+    if (normEmail.empty() || slug.empty()) {
+        error = "University slug is required.";
+        return false;
+    }
+
+    string key = makeKey(normEmail, slug);
+    Stack<CoursePlan>* redoStack = redoByKey.get(key);
+    if (!redoStack || redoStack->empty()) {
+        error = "Nothing to redo.";
+        return false;
+    }
+
+    CoursePlan restored = redoStack->top();
+    restored.studentEmail = normEmail;
+    restored.universitySlug = slug;
+    restored.updatedAt = now;
+
+    if (!repo.upsertPlan(restored)) {
+        error = "Could not re-apply the course plan in the database.";
+        return false;
+    }
+
+    const CoursePlan* current = plansByKey.get(key);
+    if (current != nullptr) {
+        pushBounded(undoByKey[key], *current);
+    }
+    redoStack->pop();
+
+    plansByKey.insert(key, restored);
+    ensureSlugListed(normEmail, slug);
+    return true;
+}
+
+int CoursePlanService::undoCount(const string& email, const string& universitySlug) const {
+    const Stack<CoursePlan>* stack = undoByKey.get(makeKey(email, universitySlug));
+    return stack ? stack->size() : 0;
+}
+
+int CoursePlanService::redoCount(const string& email, const string& universitySlug) const {
+    const Stack<CoursePlan>* stack = redoByKey.get(makeKey(email, universitySlug));
+    return stack ? stack->size() : 0;
 }
 
 bool CoursePlanService::deletePlan(const string& email, const string& universitySlug, string& error) {
@@ -156,6 +293,8 @@ bool CoursePlanService::deletePlan(const string& email, const string& university
 
     string key = makeKey(normEmail, slug);
     plansByKey.remove(key);
+    undoByKey.remove(key);
+    redoByKey.remove(key);
 
     Vector<string>* list = slugsByStudent.get(normEmail);
     if (list) {

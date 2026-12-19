@@ -18,6 +18,10 @@ export interface CoursePlan {
 	studyTerm: string;
 	courses: PlannedCourse[];
 	updatedAt: string;
+	undoCount?: number;
+	redoCount?: number;
+	canUndo?: boolean;
+	canRedo?: boolean;
 }
 
 interface ServerPlansResponse {
@@ -29,6 +33,7 @@ class CoursePlanStore {
 	plans = $state<CoursePlan[]>([]);
 	loaded = $state(false);
 	saving = $state(false);
+	historyBusy = $state(false);
 
 	bySlug(slug: string): CoursePlan | null {
 		return this.plans.find((p) => p.universitySlug === slug) ?? null;
@@ -70,6 +75,42 @@ class CoursePlanStore {
 			return { ok: false, error: errorText(e) };
 		} finally {
 			this.saving = false;
+		}
+	}
+
+	async undoPlan(slug: string): Promise<{ ok: boolean; plan?: CoursePlan; error?: string }> {
+		this.historyBusy = true;
+		try {
+			const res = await callServer<ServerPlansResponse>(
+				'POST',
+				`/api/course-plans/${encodeURIComponent(slug)}/undo`
+			);
+			if (Array.isArray(res.plans)) {
+				this.plans = res.plans;
+			}
+			return { ok: true, plan: res.plan };
+		} catch (e) {
+			return { ok: false, error: errorText(e) };
+		} finally {
+			this.historyBusy = false;
+		}
+	}
+
+	async redoPlan(slug: string): Promise<{ ok: boolean; plan?: CoursePlan; error?: string }> {
+		this.historyBusy = true;
+		try {
+			const res = await callServer<ServerPlansResponse>(
+				'POST',
+				`/api/course-plans/${encodeURIComponent(slug)}/redo`
+			);
+			if (Array.isArray(res.plans)) {
+				this.plans = res.plans;
+			}
+			return { ok: true, plan: res.plan };
+		} catch (e) {
+			return { ok: false, error: errorText(e) };
+		} finally {
+			this.historyBusy = false;
 		}
 	}
 

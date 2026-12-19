@@ -202,6 +202,90 @@ int main()
     Vector<AdminPartnerDetail> fallAarhus = admin.listPartners(fallFilter, pStats);
     CHECK(fallAarhus.size() == 1, "Academic Year university matches Fall term filter");
 
+    // 1b. Aggregate partner demand & competition tier classification
+    Vector<AdminPartnerDemand> demandInit = admin.listPartnerDemand();
+    CHECK(demandInit.size() == 155, "listPartnerDemand returns all 155 partners");
+    bool foundBocconi = false;
+    bool foundAarhus = false;
+    bool foundLund = false;
+    for (int i = 0; i < demandInit.size(); ++i)
+    {
+        if (demandInit[i].slug == "bocconi-university")
+        {
+            foundBocconi = (demandInit[i].seats == 6 && !demandInit[i].seatsAssumed &&
+                            demandInit[i].firstChoiceDemand == 0 && demandInit[i].totalDemand == 0 &&
+                            demandInit[i].competition == "open");
+        }
+        else if (demandInit[i].slug == "aarhus-university")
+        {
+            foundAarhus = (demandInit[i].seats == 2 && demandInit[i].seatsAssumed &&
+                           demandInit[i].firstChoiceDemand == 1 && demandInit[i].totalDemand == 1 &&
+                           demandInit[i].competition == "open");
+        }
+        else if (demandInit[i].slug == "lund-university")
+        {
+            foundLund = (demandInit[i].seats == 2 && demandInit[i].seatsAssumed &&
+                         demandInit[i].firstChoiceDemand == 0 && demandInit[i].totalDemand == 1 &&
+                         demandInit[i].competition == "open");
+        }
+    }
+    CHECK(foundBocconi, "demand reflects custom seat override and open status");
+    CHECK(foundAarhus, "demand counts 1st-choice and total demand for aarhus-university");
+    CHECK(foundLund, "demand counts 3rd-choice in totalDemand only for lund-university");
+
+    // Insert 2 extra apps choosing aarhus-university (1st choice) -> 1st=3 > seats=2 ("high"),
+    // vrije-universiteit-amsterdam (2nd choice) -> 1st=0, total=3 > seats=2 ("moderate"),
+    // lund-university (3rd choice) -> 1st=0, total=3 > seats=2 ("moderate").
+    // Also test totalDemand >= seats*3 with firstChoiceDemand < seats ("high") on lund-university
+    // by adding 3 more apps targeting lund as 2nd choice (total=6 >= 2*3, 1st=0).
+    // And test seats==0 ("high") on akita-international-university.
+    sqlite3_exec(db,
+                 "INSERT INTO applications (student_email, first_name, surname, auc_id, gpa, level, major, "
+                 "pref1, pref2, pref3, status, prior, budget) VALUES "
+                 "('d1@aucegypt.edu','D','One','900999101',3.5,'UG','CSCE','aarhus-university','vrije-universiteit-amsterdam','lund-university','Submitted',0,5000),"
+                 "('d2@aucegypt.edu','D','Two','900999102',3.6,'UG','CSCE','aarhus-university','vrije-universiteit-amsterdam','lund-university','Submitted',0,5000),"
+                 "('d3@aucegypt.edu','D','Three','900999103',3.5,'UG','CSCE','partner-020','lund-university','','Submitted',0,5000),"
+                 "('d4@aucegypt.edu','D','Four','900999104',3.5,'UG','CSCE','partner-021','lund-university','','Submitted',0,5000),"
+                 "('d5@aucegypt.edu','D','Five','900999105',3.5,'UG','CSCE','partner-022','lund-university','','Submitted',0,5000);",
+                 nullptr, nullptr, nullptr);
+    AdminPartnerDetail akitaZero;
+    CHECK(admin.setPartnerSeats("akita-international-university", 0, "2026-11-22T12:02:00", akitaZero, err),
+          "allows setting 0 seats for competition edge case test");
+    Vector<AdminPartnerDemand> demandAfter = admin.listPartnerDemand();
+    bool aarhusHigh = false;
+    bool lundTotalHigh = false;
+    bool vuModerate = false;
+    bool akitaHigh = false;
+    bool cbsOpen = false;
+    for (int i = 0; i < demandAfter.size(); ++i)
+    {
+        if (demandAfter[i].slug == "aarhus-university")
+            aarhusHigh = (demandAfter[i].firstChoiceDemand == 3 && demandAfter[i].totalDemand == 3 &&
+                          demandAfter[i].competition == "high");
+        else if (demandAfter[i].slug == "lund-university")
+            lundTotalHigh = (demandAfter[i].firstChoiceDemand == 0 && demandAfter[i].totalDemand == 6 &&
+                             demandAfter[i].competition == "high");
+        else if (demandAfter[i].slug == "vrije-universiteit-amsterdam")
+            vuModerate = (demandAfter[i].firstChoiceDemand == 0 && demandAfter[i].totalDemand == 3 &&
+                          demandAfter[i].competition == "moderate");
+        else if (demandAfter[i].slug == "akita-international-university")
+            akitaHigh = (demandAfter[i].seats == 0 && !demandAfter[i].seatsAssumed &&
+                         demandAfter[i].competition == "high");
+        else if (demandAfter[i].slug == "copenhagen-business-school")
+            cbsOpen = (demandAfter[i].firstChoiceDemand == 0 && demandAfter[i].totalDemand == 0 &&
+                       demandAfter[i].competition == "open");
+    }
+    CHECK(aarhusHigh, "firstChoiceDemand > seats classified as high");
+    CHECK(lundTotalHigh, "totalDemand >= seats * 3 classified as high even with zero 1st-choice demand");
+    CHECK(vuModerate, "totalDemand > seats (with firstChoiceDemand < seats) classified as moderate");
+    CHECK(akitaHigh, "seats <= 0 classified as high even with zero demand");
+    CHECK(cbsOpen, "unrequested partner with default seats classified as open");
+
+    // Clean up temporary demand test records and restore akita seats so later 501-cohort checks remain exact.
+    sqlite3_exec(db, "DELETE FROM applications WHERE student_email IN ('d1@aucegypt.edu','d2@aucegypt.edu','d3@aucegypt.edu','d4@aucegypt.edu','d5@aucegypt.edu');",
+                 nullptr, nullptr, nullptr);
+    admin.setPartnerSeats("akita-international-university", 2, "2026-11-22T12:03:00", akitaZero, err);
+
     // 2. Real application review + rating + notification
     AdminReviewUpdate revUpd;
     revUpd.status = "Verified";

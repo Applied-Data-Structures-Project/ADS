@@ -840,6 +840,37 @@ bool AdminService::getPartnerDetail(const string &slug, AdminPartnerDetail &out)
     return true;
 }
 
+Vector<AdminPartnerDemand> AdminService::listPartnerDemand() const
+{
+    Vector<AdminApplicationRow> rows = buildAllApplicationRows();
+    HashMap<string, int> firstChoice;
+    HashMap<string, int> totalDemand;
+    computeDemandMaps(rows, firstChoice, totalDemand);
+
+    Vector<AdminPartnerDemand> out;
+    out.reserve(partners.size());
+    for (int i = 0; i < partners.size(); ++i)
+    {
+        const AdminPartnerDetail &p = partners[i];
+        AdminPartnerDemand d;
+        d.slug = p.slug;
+        d.seats = effectivePartnerSeats(p.slug, DEFAULT_SEATS_PER_UNIVERSITY);
+        d.seatsAssumed = (!seatOverrides.search(p.slug) && p.seatQuotaSeeded < 0 && p.seatsAssumed);
+        d.firstChoiceDemand = firstChoice.search(p.slug) ? firstChoice.at(p.slug) : 0;
+        d.totalDemand = totalDemand.search(p.slug) ? totalDemand.at(p.slug) : 0;
+
+        if (d.seats <= 0 || d.firstChoiceDemand > d.seats || (d.totalDemand >= d.seats * 3 && d.totalDemand > 0))
+            d.competition = "high";
+        else if (d.firstChoiceDemand == d.seats || d.totalDemand > d.seats)
+            d.competition = "moderate";
+        else
+            d.competition = "open";
+
+        out.push_back(d);
+    }
+    return out;
+}
+
 bool AdminService::setPartnerSeats(const string &slug,
                                    int seats,
                                    const string &now,
