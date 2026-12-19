@@ -290,6 +290,15 @@ int ApplicationRepo::insertLetter(const LetterRequest& l) {
 }
 
 // Saves the doctor's answer: the new status, the letter text and the date.
+bool ApplicationRepo::deleteLetter(int id) {
+    sqlite3_stmt* stmt = nullptr;
+    if (sqlite3_prepare_v2(db, "DELETE FROM letters WHERE id = ?", -1, &stmt, nullptr) != SQLITE_OK) return false;
+    sqlite3_bind_int(stmt, 1, id);
+    bool ok = sqlite3_step(stmt) == SQLITE_DONE;
+    sqlite3_finalize(stmt);
+    return ok;
+}
+
 bool ApplicationRepo::updateLetter(const LetterRequest& l) {
     const char* sql =
         "UPDATE letters SET status = ?, letter_text = ?, answered_at = ? WHERE id = ?";

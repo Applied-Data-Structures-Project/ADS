@@ -25,8 +25,19 @@
     value = $bindable(''),
     trieSlugs = $bindable<string[]>([]),   // every university the Trie matched (up to 20), for the list below
     oninput = () => {},
+    onpick = undefined,        // if given: picking calls this instead of opening the university's page
+    exclude = [],              // slugs not to suggest (e.g. universities already chosen)
+    id = 'uni-search',
     placeholder = 'Search universities, countries, cities, or academic scopes...'
-  }: { value?: string; trieSlugs?: string[]; oninput?: () => void; placeholder?: string } = $props();
+  }: {
+    value?: string;
+    trieSlugs?: string[];
+    oninput?: () => void;
+    onpick?: (slug: string) => void;
+    exclude?: string[];
+    id?: string;
+    placeholder?: string;
+  } = $props();
 
   let suggestions = $state<Suggestion[]>([]);
   let corrections = $state<string[]>([]);
@@ -50,7 +61,7 @@
       const data = (await res.json()) as AutocompleteResponse;
       if (id !== requestId) return;   // the student kept typing; a newer request is on its way
       trieSlugs = data.suggestions.map((s) => s.slug);
-      suggestions = data.suggestions.slice(0, 6);   // the dropdown shows the best 6
+      suggestions = data.suggestions.filter((s) => !exclude.includes(s.slug)).slice(0, 6);   // the dropdown shows the best 6
       corrections = data.corrections;
       active = -1;
       open = suggestions.length > 0;
@@ -71,6 +82,12 @@
 
   function choose(s: Suggestion) {
     open = false;
+    if (onpick) {
+      onpick(s.slug);
+      value = '';
+      suggestions = [];
+      return;
+    }
     goto(`/explore/university/${s.slug}`);
   }
 
@@ -107,10 +124,11 @@
 <div class="relative">
   <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#515f74]"><Icon name="search" class="w-[18px] h-[18px]" /></span>
   <input
+    {id}
     aria-label="Search universities"
     role="combobox"
     aria-expanded={open}
-    aria-controls="uni-suggestions"
+    aria-controls={`${id}-list`}
     aria-autocomplete="list"
     autocomplete="off"
     bind:value
@@ -123,7 +141,7 @@
   />
 
   {#if open}
-    <div id="uni-suggestions" role="listbox" class="absolute z-30 mt-1.5 w-full rounded-xl border border-[#c6c6cd]/60 bg-white shadow-lg overflow-hidden">
+    <div id={`${id}-list`} role="listbox" class="absolute z-30 mt-1.5 w-full rounded-xl border border-[#c6c6cd]/60 bg-white shadow-lg overflow-hidden">
       {#if corrections.length > 0}
         <div class="px-4 py-2 text-xs text-[#515f74] border-b border-[#c6c6cd]/40">
           Did you mean

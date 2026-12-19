@@ -18,6 +18,17 @@
 
 	const deadline = new Date(RULES.deadline).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
+	// "Closes in 5 days", "Closes today", or "Closed 30 Nov" once the date has passed.
+	function deadlineText(): string {
+		const msLeft = new Date(RULES.deadline).getTime() - Date.now();
+		if (msLeft <= 0) return `Applications closed ${deadline}`;
+		const days = Math.floor(msLeft / 86_400_000);
+		if (days === 0) return 'Applications close today';
+		if (days === 1) return 'Applications close tomorrow';
+		return days <= 14 ? `Applications close in ${days} days` : `Applications close ${deadline}`;
+	}
+	const cycleText = deadlineText();
+
 	const pendingLetters = $derived(store.myLetters.filter((l) => l.status === 'Pending').length);
 
 	const groups = $derived<NavGroup[]>([
@@ -114,7 +125,7 @@
 	<AppShell
 		{groups}
 		{mobileTabs}
-		cycleLabel={`Fall 2027 · Applications close ${deadline}`}
+		cycleLabel={`Fall 2027 · ${cycleText}`}
 		personName={personName}
 		personRole={personRole}
 	>

@@ -12,6 +12,8 @@
 	import { DOCUMENTS, RULES } from '#lib/student/mocks.ts';
 	import type { DocType } from '#lib/student/types.ts';
 	import { getFeedback } from '#lib/student/coach.ts';
+	import UniversityAutocomplete from '#lib/components/student/UniversityAutocomplete.svelte';
+	import { discovery } from '#lib/student/discovery.svelte.ts';
 
 	const STEPS = [
 		{ title: 'Eligibility', hint: 'GPA, declared major, credits' },
@@ -87,6 +89,25 @@
 		{ key: 'phone', label: 'Phone (with country code)', placeholder: '+20 …' },
 		{ key: 'expectedGraduation', label: 'Expected graduation', placeholder: 'MM/YYYY' }
 	];
+
+	// Step 2: friendly format hints (they don't block saving).
+	function fieldHint(key: string, value: string): string {
+		const v = (value ?? '').trim();
+		if (!v) return '';
+		if ((key === 'phone' || key === 'guardianPhone') && !/^\+\d[\d\s-]{6,}$/.test(v))
+			return 'Start with the country code, for example +20 121 132 8971.';
+		if (key === 'expectedGraduation' && !/^(0[1-9]|1[0-2])\/20\d\d$/.test(v)) return 'Use MM/YYYY, for example 06/2028.';
+		if (key === 'dateOfBirth' && !/^(0[1-9]|1[0-2])\/(0[1-9]|[12]\d|3[01])\/(19|20)\d\d$/.test(v))
+			return 'Use MM/DD/YYYY, for example 12/10/2005.';
+		return '';
+	}
+
+	// Step 3: a choice must be in the saved list, so picking a new one from the search saves it too.
+	function pickPref(slot: number, slug: string) {
+		if (!slug) return;
+		if (!discovery.isSaved(slug)) discovery.toggleSaved(slug);
+		store.setPref(slot, slug);
+	}
 
 	const GUARDIAN: { key: TextKey; label: string; placeholder?: string; optional?: boolean }[] = [
 		{ key: 'guardianName', label: 'Full name' },
@@ -355,21 +376,43 @@
 				<!-- STEP 1: ELIGIBILITY -->
 				{#if step === 1}
 					<p class="text-sm text-[#515f74]">IPSO only considers applications that meet every rule below. They come from your eligibility profile.</p>
-					<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-						{#each store.eligibility as c (c.label)}
-							<div class="p-4 rounded-xl border border-[#c6c6cd]/40 {c.ok ? 'bg-[#f0fdf4]' : 'bg-[#fef2f2]'}">
-								<div class="flex items-center gap-2 {c.ok ? 'text-[#15803d]' : 'text-[#ba1a1a]'}">
-									<Icon name={c.ok ? 'check' : 'x'} class="w-5 h-5" strokeWidth={2.4} />
-									<span class="text-sm font-semibold">{c.ok ? 'Meets the rule' : 'Does not meet the rule'}</span>
-									{#if c.provisional}
-										<span class="ml-auto px-1.5 py-0.5 rounded bg-[#fffbeb] text-[10px] font-semibold text-[#b45309]">Provisional</span>
-									{/if}
-								</div>
-								<div class="mt-2 text-sm font-semibold text-[#0b1c30]">{c.label}</div>
-								<div class="text-xs text-[#515f74]">{c.detail}</div>
+					{@const failed = store.eligibility.filter((c) => !c.ok)}
+					{@const passed = store.eligibility.filter((c) => c.ok)}
+					<div class="flex items-center gap-3 rounded-xl px-4 py-3.5 {failed.length ? 'bg-[#fef2f2] text-[#ba1a1a]' : 'bg-[#f0fdf4] text-[#15803d]'}">
+						<span class="w-9 h-9 rounded-full flex items-center justify-center shrink-0 {failed.length ? 'bg-[#ba1a1a]' : 'bg-[#15803d]'} text-white">
+							<Icon name={failed.length ? 'x' : 'check'} class="w-5 h-5" strokeWidth={2.6} />
+						</span>
+						<div>
+							<div class="text-sm sm:text-base font-semibold">
+								{failed.length ? `${failed.length} of ${store.eligibility.length} rules not met yet` : `You meet all ${store.eligibility.length} rules`}
 							</div>
-						{/each}
+							<div class="text-xs text-[#515f74]">{failed.length ? 'Fix these in your eligibility profile, then come back.' : 'Nothing to do here. Continue to your personal information.'}</div>
+						</div>
 					</div>
+					{#if failed.length}
+						<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+							{#each failed as c (c.label)}
+								<div class="p-4 rounded-xl border border-[#ba1a1a]/30 bg-[#fef2f2]">
+									<div class="text-sm font-semibold text-[#0b1c30]">{c.label}</div>
+									<div class="text-xs text-[#515f74]">{c.detail}</div>
+								</div>
+							{/each}
+						</div>
+					{/if}
+					<ul class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2.5">
+						{#each passed as c (c.label)}
+							<li class="flex items-start gap-2.5">
+								<Icon name="check" class="w-4 h-4 mt-0.5 text-[#15803d] shrink-0" strokeWidth={2.6} />
+								<div class="min-w-0">
+									<div class="text-sm font-semibold text-[#0b1c30]">
+										{c.label}
+										{#if c.provisional}<span class="ml-1 px-1.5 py-0.5 rounded bg-[#fffbeb] text-[10px] font-semibold text-[#b45309]">Provisional</span>{/if}
+									</div>
+									<div class="text-xs text-[#515f74]">{c.detail}</div>
+								</div>
+							</li>
+						{/each}
+					</ul>
 					<div class="rounded-xl bg-[#eff4ff] px-4 py-3 text-xs sm:text-sm text-[#0b1c30] space-y-1">
 						<div><span class="font-semibold">Good standing:</span> IPSO checks academic integrity and conduct before assigning and before nominating you.</div>
 						<div><span class="font-semibold">Host GPA:</span> you must also meet your host university's own GPA requirement.</div>
@@ -387,6 +430,9 @@
 							<div class={fieldBox}>
 								<label for={`ap-${f.key}`} class={labelCls}>{f.label}{f.optional ? '' : ' *'}</label>
 								<input id={`ap-${f.key}`} class={field} bind:value={store.application[f.key]} placeholder={f.placeholder ?? ''} />
+								{#if fieldHint(f.key, store.application[f.key])}
+									<div class="text-xs font-medium text-[#b45309]">{fieldHint(f.key, store.application[f.key])}</div>
+								{/if}
 							</div>
 						{/each}
 						<div class={fieldBox}>
@@ -464,7 +510,7 @@
 						</div>
 						{#if store.savedCount < 3}
 							<div class="rounded-xl bg-[#fffbeb] px-4 py-3 text-sm text-[#b45309] font-medium">
-								You have {store.savedCount} saved. Save at least 3 universities on <a href="/explore" class="underline">Explore</a> first.
+								You have {store.savedCount} saved. Search below to add any partner university; it is saved for you too.
 							</div>
 						{/if}
 						{#each [0, 1, 2] as slot (slot)}
@@ -475,23 +521,40 @@
 									#{slot + 1}
 								</span>
 								<div class="space-y-1 min-w-0">
-									<select
-										id={`pref-${slot}`}
-										aria-label={`Preference ${slot + 1}`}
-										class="stitch-select {field} {err && store.application.pref[slot] !== '' ? 'border-[#ba1a1a]' : ''}"
-										value={store.application.pref[slot]}
-										onchange={(e) => store.setPref(slot, (e.currentTarget as HTMLSelectElement).value)}
-									>
-										<option value="">Choose from your saved list…</option>
-										{#each store.saved as u (u.slug)}
-											{@const levels = u.agreement_student_levels.value ?? []}
-											<option value={u.slug}>{u.official_name.value} · {u.country.value}{levels.length === 0 || levels.includes(myLevel) ? '' : ` (not open to ${myLevel})`}</option>
-										{/each}
-									</select>
-									{#if err && store.application.pref[slot] !== ''}
-										<div class="text-xs font-semibold text-[#ba1a1a]">{err}</div>
-									{:else if chosen}
-										<div class="text-xs text-[#515f74]">{chosen.city.value} · {chosen.available_terms.value?.join(' / ') || 'Terms TBC'} · {chosen.agreement_scope_raw.value}</div>
+									{#if store.application.pref[slot] && chosen}
+										<!-- Chosen: show it as a card, with a way to change it -->
+										<div class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl border {err ? 'border-[#ba1a1a] bg-[#fef2f2]' : 'border-[#c6c6cd]/60 bg-white'}">
+											<div class="min-w-0 flex-1">
+												<div class="text-sm font-semibold text-[#0b1c30] truncate">{chosen.official_name.value} · {chosen.country.value}</div>
+												{#if err}
+													<div class="text-xs font-semibold text-[#ba1a1a]">{err}</div>
+												{:else}
+													<div class="text-xs text-[#515f74] truncate">{chosen.city.value} · {chosen.available_terms.value?.join(' / ') || 'Terms TBC'} · {chosen.agreement_scope_raw.value}</div>
+												{/if}
+											</div>
+											<button type="button" class="h-10 px-3 rounded-lg border border-[#c6c6cd]/60 text-xs font-semibold text-[#0b1c30] hover:bg-[#eff4ff] shrink-0" onclick={() => store.setPref(slot, '')} aria-label={`Change preference ${slot + 1}`}>Change</button>
+										</div>
+									{:else}
+										<!-- Empty: search all partners with the C++ Trie, or pick from the saved list -->
+										<UniversityAutocomplete
+											id={`pref-search-${slot}`}
+											placeholder="Search any partner university (typos are fine)…"
+											exclude={store.application.pref.filter((p) => p !== '')}
+											onpick={(slug) => pickPref(slot, slug)}
+										/>
+										<select
+											id={`pref-${slot}`}
+											aria-label={`Preference ${slot + 1} from your saved list`}
+											class="stitch-select {field}"
+											value=""
+											onchange={(e) => pickPref(slot, (e.currentTarget as HTMLSelectElement).value)}
+										>
+											<option value="">…or choose from your saved list</option>
+											{#each store.saved.filter((u) => !store.application.pref.includes(u.slug)) as u (u.slug)}
+												{@const levels = u.agreement_student_levels.value ?? []}
+												<option value={u.slug}>{u.official_name.value} · {u.country.value}{levels.length === 0 || levels.includes(myLevel) ? '' : ` (not open to ${myLevel})`}</option>
+											{/each}
+										</select>
 									{/if}
 								</div>
 							</div>
@@ -509,6 +572,9 @@
 							<div class={fieldBox}>
 								<label for={`ap-${f.key}`} class={labelCls}>{f.label}{f.optional ? '' : ' *'}</label>
 								<input id={`ap-${f.key}`} class={field} bind:value={store.application[f.key]} placeholder={f.placeholder ?? ''} />
+								{#if fieldHint(f.key, store.application[f.key])}
+									<div class="text-xs font-medium text-[#b45309]">{fieldHint(f.key, store.application[f.key])}</div>
+								{/if}
 							</div>
 						{/each}
 					</div>
@@ -544,6 +610,15 @@
 									</span>
 									{#if q.min && words < q.min}<span class="text-[#515f74]">{q.min - words} to go</span>{/if}
 								</div>
+								{#if q.min}
+									{@const over = q.max !== undefined && q.max < 1000 && words > q.max}
+									<div class="h-1.5 rounded-full bg-[#e5eeff] overflow-hidden" aria-hidden="true">
+										<div
+											class="h-full rounded-full transition-[width] duration-300 {over ? 'bg-[#ba1a1a]' : words >= q.min ? 'bg-[#15803d]' : 'bg-[#b45309]'}"
+											style="width: {Math.min(100, Math.round((words / q.min) * 100))}%"
+										></div>
+									</div>
+								{/if}
 							</div>
 
 							<!-- AI coach -->

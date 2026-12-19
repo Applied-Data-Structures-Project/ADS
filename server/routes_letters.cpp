@@ -49,7 +49,25 @@ void registerLetterRoutes(App& app, AppContext& ctx) {
         lock_guard<mutex> guard(ctx.lock);
         Vector<LetterRequest> mine = ctx.letters.lettersOf(email);
         crow::json::wvalue j = crow::json::wvalue::list();
-        for (int i = 0; i < mine.size(); i++) j[i] = letterJson(mine[i]);
+        for (int i = 0; i < mine.size(); i++) {
+            j[i] = letterJson(mine[i]);
+            // 1 = next in that doctor's queue (only for Pending requests).
+            j[i]["queuePosition"] = ctx.letters.queuePosition(mine[i].id);
+        }
+        return crow::response(200, j);
+    });
+
+    // DELETE /api/letters/<id>   (withdraw a pending request)
+    CROW_ROUTE(app, "/api/letters/<int>").methods("DELETE"_method)
+    ([&ctx](const crow::request& req, int id) {
+        string email = currentUser(req);
+        if (email.empty()) return jsonError(401, "Sign in with your AUC account.");
+
+        lock_guard<mutex> guard(ctx.lock);
+        string error;
+        if (!ctx.letters.withdraw(id, email, error)) return jsonError(409, error);
+        crow::json::wvalue j;
+        j["withdrawn"] = id;
         return crow::response(200, j);
     });
 

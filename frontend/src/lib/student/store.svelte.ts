@@ -67,6 +67,7 @@ interface ServerLetter {
 	studentName?: string;
 	studentMajor?: string;
 	studentGpa?: number;
+	queuePosition?: number;
 }
 
 /** What GET/PUT /api/me answers. */
@@ -584,7 +585,8 @@ class StudentStore {
 			status: l.status,
 			letterText: '',
 			requestedAt: l.requestedAt,
-			answeredAt: l.answeredAt
+			answeredAt: l.answeredAt,
+			queuePosition: l.queuePosition ?? 0
 		};
 	}
 
@@ -765,6 +767,19 @@ class StudentStore {
 		} catch (e) {
 			return errorText(e);
 		}
+	}
+
+	/** DELETE /api/letters/<id>: take back a pending request. Returns an error message, or null. */
+	async withdrawLetter(id: number): Promise<string | null> {
+		const l = this.myLetters.find((x) => x.id === id);
+		try {
+			await callServer('DELETE', `/api/letters/${id}`);
+		} catch (e) {
+			return errorText(e);
+		}
+		await this.loadLetters();
+		if (l) this.showToast(`Request to ${l.doctorName} withdrawn.`);
+		return null;
 	}
 
 	/** Doctor: POST /api/doctor/letters/<id> with the letter. Returns an error message or null. */

@@ -93,6 +93,8 @@ export interface LetterRequest {
 	letterText: string;
 	requestedAt: string;
 	answeredAt: string;
+	/** Place in the doctor's queue while Pending (1 = next). 0 otherwise. */
+	queuePosition?: number;
 }
 
 /** One eligibility rule shown to the student. */

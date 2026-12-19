@@ -36,8 +36,17 @@ public:
     bool answer(int id, const std::string& doctorEmail, bool send, const std::string& letterText,
                 const std::string& now, std::string& error);
 
+    // The student takes back a request that is still Pending. Its slot is freed, so she
+    // can ask someone else. O(1): the id stays in the doctor's queue and is skipped
+    // later (lazy removal), exactly like an answered request.
+    bool withdraw(int id, const std::string& studentEmail, std::string& error);
+
     // For the student's letters page.
     Vector<LetterRequest> lettersOf(const std::string& studentEmail) const;
+
+    // Where a pending request is in its doctor's queue: 1 = next to be answered.
+    // 0 if it is not pending. O(k) for a queue of k ids (one rotation).
+    int queuePosition(int id);
 
     // For the doctor's page: pending requests, oldest first.
     Vector<LetterRequest> pendingFor(const std::string& doctorEmail);

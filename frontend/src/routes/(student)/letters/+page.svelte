@@ -34,6 +34,20 @@
 		}
 	}
 
+	// Withdraw takes two clicks, so it is never done by accident.
+	let confirmId = $state<number | null>(null);
+	async function withdraw(id: number) {
+		if (busy) return;
+		if (confirmId !== id) {
+			confirmId = id;
+			return;
+		}
+		busy = true;
+		error = await store.withdrawLetter(id);
+		busy = false;
+		confirmId = null;
+	}
+
 	function pill(status: LetterStatus) {
 		if (status === 'Received') return 'bg-[#f0fdf4] text-[#15803d]';
 		if (status === 'Declined') return 'bg-[#fef2f2] text-[#ba1a1a]';
@@ -89,8 +103,27 @@
 								<div class="text-xs text-[#515f74] mt-0.5">
 									Requested {niceDate(l.requestedAt)}{l.answeredAt ? ` · answered ${niceDate(l.answeredAt)}` : ''}
 								</div>
+								{#if l.status === 'Pending' && l.queuePosition}
+									<div class="text-xs font-semibold text-[#b45309] mt-1">
+										{l.queuePosition === 1 ? `You're next in ${l.doctorName}'s queue` : `You're #${l.queuePosition} in ${l.doctorName}'s queue`}
+									</div>
+								{/if}
 							</div>
-							<span class="px-2.5 py-1 rounded-full text-xs font-semibold self-start sm:self-auto {pill(l.status)}">{l.status}</span>
+							<div class="flex items-center gap-2 self-start sm:self-auto">
+								{#if l.status === 'Pending' && !store.locked}
+									<button
+										type="button"
+										onclick={() => withdraw(l.id)}
+										disabled={busy}
+										class="h-9 px-3 rounded-lg border text-xs font-semibold cursor-pointer disabled:opacity-50 {confirmId === l.id
+											? 'border-[#ba1a1a] bg-[#ba1a1a] text-white'
+											: 'border-[#c6c6cd]/60 text-[#ba1a1a] hover:bg-[#fef2f2]'}"
+									>
+										{confirmId === l.id ? 'Confirm withdraw' : 'Withdraw'}
+									</button>
+								{/if}
+								<span class="px-2.5 py-1 rounded-full text-xs font-semibold {pill(l.status)}">{l.status}</span>
+							</div>
 						</li>
 					{/each}
 				</ul>
@@ -124,7 +157,7 @@
 				{#if store.locked}
 					Your application is submitted, so requests are closed.
 				{:else if !canAsk}
-					You've reached {RULES.maxLetters} active requests.
+					You've reached {RULES.maxLetters} active requests. Withdraw a pending one to ask someone else.
 				{:else}
 					They'll use IPSO's Recommendation Letter Template. They can also email it to studyabroad@aucegypt.edu with your name and ID in the subject.
 				{/if}
