@@ -158,23 +158,95 @@ Computes the top `k` (`1..20`, default `3`) unsaved partner universities for the
 }
 ```
 
+### `GET /api/demand`
+Returns aggregate partner seat quotas, application demand counts (`firstChoiceDemand`, `totalDemand`), and competitiveness tiers (`"high"`, `"moderate"`, `"open"`) across all partner universities. Contains zero student PII. Requires `X-User-Email` (`@aucegypt.edu`, else `401`).
+```json
+{
+  "count": 155,
+  "items": [
+    {
+      "slug": "aarhus-university",
+      "seats": 2,
+      "seatsAssumed": true,
+      "firstChoiceDemand": 5,
+      "totalDemand": 9,
+      "competition": "high"
+    }
+  ]
+}
+```
+
+Competition tier rules:
+- `"high"`: `seats <= 0`, `firstChoiceDemand > seats`, or `totalDemand >= seats * 3 && totalDemand > 0`
+- `"moderate"`: `firstChoiceDemand == seats` or `totalDemand > seats`
+- `"open"`: otherwise
+
 ---
 
 ## Course Equivalencies & Draft Course Plans
 
 ### `GET /api/course-plans`
-Returns all saved Draft Lists of Courses for the signed-in student, ordered most recently updated first via C++ `mergeSort` (`include/mergesort.hpp`) and backed by `CoursePlanService` (`HashMap` + `Vector` + SQLite `course_plans` / `course_plan_items`).
+Returns all saved Draft Lists of Courses for the signed-in student, ordered most recently updated first via C++ `mergeSort` (`include/mergesort.hpp`) and backed by `CoursePlanService` (`HashMap` + `Vector` + `Stack` + SQLite `course_plans` / `course_plan_items`). Each plan includes `undoCount`, `redoCount`, `canUndo`, and `canRedo` reflecting the server's bounded LIFO Undo/Redo stacks (`MAX_HISTORY_PER_PLAN = 20`).
 
 ### `PUT /api/course-plans/<slug>`
-Saves or replaces the signed-in student's Draft List of Courses for the given host university `<slug>` (max 15 courses per university). Returns `{ "plan": {...}, "plans": [...] }`.
+Saves or replaces the signed-in student's Draft List of Courses for the given host university `<slug>` (max 15 courses per university). Pushes the previous state onto the plan's undo `Stack` and clears its redo `Stack` whenever the plan changed. Returns `{ "plan": {...}, "plans": [...] }`.
+
+### `POST /api/course-plans/<slug>/undo`
+Pops the previous snapshot from the plan's C++ undo `Stack<CoursePlan>`, pushes the current state onto the redo `Stack`, persists the restored plan to SQLite, and returns `{ "plan": {...}, "plans": [...] }`. Returns `409` if nothing is left to undo.
+
+### `POST /api/course-plans/<slug>/redo`
+Pops the next snapshot from the plan's C++ redo `Stack<CoursePlan>`, pushes the current state onto the undo `Stack`, persists the re-applied plan to SQLite, and returns `{ "plan": {...}, "plans": [...] }`. Returns `409` if nothing is left to redo.
 
 ### `DELETE /api/course-plans/<slug>`
-Deletes the signed-in student's saved course plan for `<slug>`. Returns `{ "plans": [...] }`.
+Deletes the signed-in student's saved course plan for `<slug>` and clears its undo/redo stacks. Returns `{ "plans": [...] }`.
 
 ### `GET /api/transfer-equivalencies` (SvelteKit Node.js server route)
-Live proxy to AUC Banner's public Transfer Equivalency Tool (with 10-minute in-memory caching):
+Live proxy to AUC Banner's public Transfer Equivalency Tool (with 10-minute in-memory caching via `frontend/src/lib/server/bannerClient.ts`):
 - `?mode=institutions&q=<name>&fallback=1&max=30` — searches Banner institutions (`SORBTAG_SBGI_CODE`, `STVSBGI_DESC`).
 - `?mode=courses&instCode=<code>&q=<title>&offset=0&max=100` — fetches, sanitizes, and parses Banner course equivalencies for an institution.
+
+### `POST /api/transfer-equivalencies/reverse-search` (SvelteKit Node.js server route)
+Reverse Course Finder sharing the same 10-minute in-memory Banner cache. Scans 1–25 partner universities (deduplicated by `slug`, bounded concurrency of 4) for 1–5 requested AUC course codes or titles and ranks partners by distinct matched courses, total matching equivalents, Banner-mapped status, and name. Requires `X-User-Email` (`@aucegypt.edu`, else `401`).
+
+Request body:
+```json
+{
+  "courses": ["CSCE 3201", "ECON 2011"],
+  "partners": [
+    { "slug": "aarhus-university", "name": "Aarhus University", "country": "Denmark", "city": "Aarhus", "region": "Europe" }
+  ]
+}
+```
+Response (`200`):
+```json
+{
+  "source": "auc-banner-live",
+  "bannerUrl": "https://generalssb-prod.ec.aucegypt.edu/BannerExtensibility/customPage/page/TransferEquivalence",
+  "requestedCourses": ["CSCE 3201", "ECON 2011"],
+  "scannedCount": 1,
+  "matchedPartnersCount": 1,
+  "results": [
+    {
+      "slug": "aarhus-university",
+      "name": "Aarhus University",
+      "country": "Denmark",
+      "city": "Aarhus",
+      "region": "Europe",
+      "bannerMapped": true,
+      "bannerInstCode": "201842",
+      "bannerInstName": "Aarhus University",
+      "catalogSize": 120,
+      "matchedCourseCount": 1,
+      "totalMatches": 2,
+      "queryMatches": [
+        { "query": "CSCE 3201", "matchedCount": 2, "matches": [] },
+        { "query": "ECON 2011", "matchedCount": 0, "matches": [] }
+      ]
+    }
+  ]
+}
+```
+Returns `400` on invalid JSON, zero valid courses, or zero valid partners. Per-partner Banner lookup errors are captured on that partner's `error` field without failing the batch.
 
 ---
 

@@ -3,8 +3,14 @@
 	import PageHeader from "#lib/components/student/PageHeader.svelte";
 	import Icon from "#lib/components/student/Icon.svelte";
 	import CompareTray from "#lib/components/student/CompareTray.svelte";
+	import UniversityAutocomplete from "#lib/components/student/UniversityAutocomplete.svelte";
 	import UniversityCard from "#lib/components/shared/UniversityCard.svelte";
 	import { catalog } from "#lib/explore/catalog.svelte.ts";
+	import {
+		competitionBadgeClass,
+		competitionLabel,
+		formatDemandSummary,
+	} from "#lib/explore/demand.ts";
 	import { evaluateUniversityEligibility } from "#lib/explore/eligibility.ts";
 	import {
 		eligibilityPillTone,
@@ -32,6 +38,7 @@
 	let universityMedia = $state<UniversityMediaMap>({});
 	let recent = $state<string[]>([]);
 	let query = $state("");
+	let trieSlugs = $state<string[]>([]); // universities the C++ Trie matched (handles typos and several words)
 	let country = $state("All countries");
 	let region = $state("All regions");
 	let level = $state("All levels");
@@ -102,7 +109,7 @@
 						.status
 				: null;
 			return (
-				(!needle || searchable.includes(needle)) &&
+				(!needle || searchable.includes(needle) || trieSlugs.includes(u.slug)) &&
 				(country === "All countries" || u.country.value === country) &&
 				(region === "All regions" || u.region.value === region) &&
 				(level === "All levels" ||
@@ -181,6 +188,7 @@
 	onMount(() => {
 		recent = recentSlugs();
 		void catalog.load();
+		if (!discovery.demandLoaded) void discovery.loadDemand();
 		loadQsRankings()
 			.then((matches) => (rankings = matches))
 			.catch(() => (rankings = {}));
@@ -241,20 +249,7 @@
 		class="rounded-2xl border border-[#c6c6cd]/50 bg-white p-4 sm:p-5 shadow-sm space-y-4"
 		aria-label="University search and filters"
 	>
-		<div class="relative">
-			<span
-				class="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#515f74]"
-			>
-				<Icon name="search" class="w-[18px] h-[18px]" />
-			</span>
-			<input
-				aria-label="Search universities"
-				bind:value={query}
-				oninput={resetCount}
-				placeholder="Search universities, countries, cities, or academic scopes..."
-				class="w-full h-12 rounded-xl border border-[#c6c6cd]/60 bg-white pl-11 pr-4 text-sm text-[#0b1c30] placeholder:text-[#78869a] focus:border-[#0b1c30] focus:ring-0"
-			/>
-		</div>
+		<UniversityAutocomplete bind:value={query} bind:trieSlugs oninput={resetCount} />
 		<div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
 			<label class="space-y-1.5">
 				<span
@@ -467,6 +462,7 @@
 			{#each filtered.slice(0, showCount) as uni (uni.slug)}
 				{@const elig = eligibilityFor(uni)}
 				{@const eligTone = eligibilityPillTone(elig.status)}
+				{@const demand = discovery.demandOf(uni.slug)}
 				<UniversityCard
 					slug={uni.slug}
 					officialName={uni.official_name.value ?? "University"}
@@ -491,6 +487,18 @@
 						</span>
 					{/snippet}
 					{#snippet afterPills()}
+						{#if demand}
+							<div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] min-w-0">
+								<span class="text-ink-secondary font-data truncate">
+									{formatDemandSummary(demand)}
+								</span>
+								<span
+									class="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold {competitionBadgeClass(demand.competition)}"
+								>
+									{competitionLabel(demand.competition)}
+								</span>
+							</div>
+						{/if}
 						{#if elig.status === "ineligible"}
 							<p class="mt-2 text-[11px] font-medium text-[#ba1a1a]">
 								{elig.reason}

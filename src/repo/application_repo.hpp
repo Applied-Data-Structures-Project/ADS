@@ -29,6 +29,7 @@ public:
     Vector<LetterRequest> loadLetters();
     int insertLetter(const LetterRequest& l);   // returns the new id, or -1 on error
     bool updateLetter(const LetterRequest& l);
+    bool deleteLetter(int id);                  // used when a student withdraws a pending request
 
 private:
     sqlite3* db;

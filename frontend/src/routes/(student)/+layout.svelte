@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Frame for the student pages (same look as /admin). Group 3 (Malak): Application, Status, Letters.
+	// Frame for the student pages (same look as /admin). Group 3: Application, Status, Letters.
 	// Maya and Muhammad add their pages to the "Discover" and "Account" groups when they build them.
 	import { onMount, type Snippet } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -18,6 +18,17 @@
 
 	const deadline = new Date(RULES.deadline).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
+	// "Closes in 5 days", "Closes today", or "Closed 30 Nov" once the date has passed.
+	function deadlineText(): string {
+		const msLeft = new Date(RULES.deadline).getTime() - Date.now();
+		if (msLeft <= 0) return `Applications closed ${deadline}`;
+		const days = Math.floor(msLeft / 86_400_000);
+		if (days === 0) return 'Applications close today';
+		if (days === 1) return 'Applications close tomorrow';
+		return days <= 14 ? `Applications close in ${days} days` : `Applications close ${deadline}`;
+	}
+	const cycleText = deadlineText();
+
 	const pendingLetters = $derived(store.myLetters.filter((l) => l.status === 'Pending').length);
 
 	const groups = $derived<NavGroup[]>([
@@ -27,14 +38,14 @@
 				{ href: '/explore', label: 'Explore Universities', short: 'Explore', icon: 'explore' },
 				{
 					href: '/saved',
-					label: 'Saved Universities',
+					label: 'Saved Schools',
 					short: 'Saved',
 					icon: 'saved',
 					badge: store.savedCount
 				},
 				{
 					href: '/courses',
-					label: 'Course Equivalencies',
+					label: 'Course Planner',
 					short: 'Courses',
 					icon: 'book',
 					badge: coursePlans.plans.length
@@ -46,7 +57,7 @@
 			items: [
 				{ href: '/apply', label: 'Application Form', short: 'Apply', icon: 'apply' },
 				{ href: '/apply/status', label: 'Application Status', short: 'Status', icon: 'status' },
-				{ href: '/letters', label: 'Recommendation Letter', short: 'Letters', icon: 'letters', badge: pendingLetters }
+				{ href: '/letters', label: 'Letters', short: 'Letters', icon: 'letters', badge: pendingLetters }
 			]
 		},
 		{
@@ -114,7 +125,7 @@
 	<AppShell
 		{groups}
 		{mobileTabs}
-		cycleLabel={`Fall 2027 · Applications close ${deadline}`}
+		cycleLabel={`Fall 2027 · ${cycleText}`}
 		personName={personName}
 		personRole={personRole}
 	>

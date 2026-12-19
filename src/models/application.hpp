@@ -1,7 +1,6 @@
 #pragma once
 
 // application.hpp
-// Group 3 - Malak
 //
 // The data for a student's study abroad application.
 // Each struct here matches one table in 002_application.sql:

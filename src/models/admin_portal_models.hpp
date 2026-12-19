@@ -102,6 +102,17 @@ struct AdminPartnerStats
     int knownMinGpaCount = 0;
 };
 
+// Aggregate partner demand and seat competitiveness signals (zero student PII).
+struct AdminPartnerDemand
+{
+    std::string slug;
+    int seats = 2;
+    bool seatsAssumed = true;
+    int firstChoiceDemand = 0;
+    int totalDemand = 0;
+    std::string competition; // "high" | "moderate" | "open"
+};
+
 // Joined view of a student application, profile eligibility intake, docs, letters, and admin annotations.
 struct AdminApplicationRow
 {

@@ -53,6 +53,12 @@ int main() {
     CHECK(letters.answer(third, rana, false, "", now, err), "Dr. Rana declines");
     CHECK(letters.hasReceivedLetter(omar), "Omar has his letter");
 
+    printf("Answered history for the doctor's page\n");
+    CHECK(letters.answeredBy(hany).size() >= 1, "Dr. Hany sees the letters he already answered");
+    CHECK(letters.answeredBy(hany).size() == 0 || letters.answeredBy(hany)[0].status != "Pending",
+          "answered history has no pending requests");
+    CHECK(letters.answeredBy("nobody@aucegypt.edu").size() == 0, "a doctor with no requests has no history");
+
     printf("Restart (loadAll)\n");
     LetterService restarted(repo);
     restarted.loadAll();
@@ -60,6 +66,32 @@ int main() {
     CHECK(restarted.hasReceivedLetter(salma), "her letter is still Received");
     CHECK(restarted.pendingFor(hany).size() == 0, "Dr. Hany's queue is still empty");
     CHECK(restarted.pendingFor(rana).size() == 0, "Dr. Rana's declined request is not pending");
+
+    printf("Queue position and withdraw\n");
+    const string nour = "nour@aucegypt.edu", layla = "layla@aucegypt.edu", karim = "karim@aucegypt.edu";
+    const string adel = "adel@aucegypt.edu", mona = "mona@aucegypt.edu";
+    int n1 = restarted.requestLetter(nour, "Dr. Adel", adel, now, err);
+    int l1 = restarted.requestLetter(layla, "Dr. Adel", adel, now, err);
+    int k1 = restarted.requestLetter(karim, "Dr. Adel", adel, now, err);
+    CHECK(n1 != -1 && l1 != -1 && k1 != -1, "three students ask Dr. Adel");
+    CHECK(restarted.queuePosition(n1) == 1 && restarted.queuePosition(l1) == 2 && restarted.queuePosition(k1) == 3,
+          "queue positions follow the order they asked");
+    CHECK(restarted.pendingFor(adel).size() == 3, "reading positions does not change the queue");
+
+    CHECK(!restarted.withdraw(l1, nour, err), "a student cannot withdraw someone else's request");
+    CHECK(restarted.withdraw(l1, layla, err), "Layla withdraws her pending request");
+    CHECK(restarted.lettersOf(layla).size() == 0, "it is gone from her list");
+    CHECK(restarted.pendingFor(adel).size() == 2, "and from Dr. Adel's pending list");
+    CHECK(restarted.queuePosition(k1) == 2, "Karim moves up to #2");
+    CHECK(restarted.requestLetter(layla, "Dr. Adel", adel, now, err) != -1, "she can ask Dr. Adel again later");
+
+    CHECK(restarted.answer(n1, adel, false, "", now, err), "Dr. Adel declines Nour");
+    CHECK(!restarted.withdraw(n1, nour, err), "an answered request cannot be withdrawn");
+    CHECK(restarted.queuePosition(n1) == 0, "an answered request has no queue position");
+    int m1 = restarted.requestLetter(nour, "Dr. Mona", mona, now, err);
+    int m2 = restarted.requestLetter(nour, "Dr. Rana", rana, now, err);
+    CHECK(m1 != -1 && m2 != -1, "a declined request does not use one of the 2 slots");
+    CHECK(restarted.requestLetter(nour, "Dr. Hany", hany, now, err) == -1, "but a third active request is refused");
 
     sqlite3_close(db);
     printf("%s (%d failed)\n", failures == 0 ? "ALL PASSED" : "SOME FAILED", failures);

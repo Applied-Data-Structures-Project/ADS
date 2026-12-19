@@ -111,6 +111,90 @@ int main() {
     check(reloaded.deletePlan("salma@aucegypt.edu", "bocconi-university", err), "delete Bocconi plan");
     check(reloaded.find("salma@aucegypt.edu", "bocconi-university") == nullptr, "deleted plan gone from HashMap");
     check(reloaded.plansOf("salma@aucegypt.edu").size() == 1, "1 plan remains");
+    check(reloaded.undoCount("salma@aucegypt.edu", "bocconi-university") == 0, "delete clears undo stack");
+    check(reloaded.redoCount("salma@aucegypt.edu", "bocconi-university") == 0, "delete clears redo stack");
+
+    // 6. Undo / Redo two-stack workflow (with SQLite persistence & bounded history)
+    CoursePlanService hist(repo);
+    hist.loadAll();
+    const string histEmail = "history@aucegypt.edu";
+    const string histSlug = "tu-munich";
+
+    check(!hist.undo(histEmail, histSlug, "2026-11-24T09:00:00", err), "undo on empty stack fails");
+    check(!hist.redo(histEmail, histSlug, "2026-11-24T09:00:00", err), "redo on empty stack fails");
+
+    CoursePlan v1;
+    v1.studentEmail = histEmail;
+    v1.universitySlug = histSlug;
+    v1.universityName = "TU Munich";
+    v1.studyTerm = "Fall 2027";
+    PlannedCourse hc1;
+    hc1.hostCourseCode = "IN2003";
+    hc1.hostCourseTitle = "Algorithms";
+    hc1.aucEquivalent = "CSCE 3201";
+    hc1.source = "banner";
+    v1.courses.push_back(hc1);
+
+    check(hist.savePlan(v1, "2026-11-24T10:00:00", err), "save v1");
+    check(hist.undoCount(histEmail, histSlug) == 1, "first save pushes empty baseline to undo stack");
+    check(hist.redoCount(histEmail, histSlug) == 0, "redo stack empty after save");
+
+    // Saving identical content does NOT push a duplicate snapshot
+    check(hist.savePlan(v1, "2026-11-24T10:01:00", err), "re-save identical v1");
+    check(hist.undoCount(histEmail, histSlug) == 1, "identical save does not duplicate undo entry");
+
+    CoursePlan v2 = v1;
+    PlannedCourse hc2;
+    hc2.hostCourseCode = "IN2028";
+    hc2.hostCourseTitle = "Machine Learning";
+    hc2.aucEquivalent = "CSCE 4602";
+    hc2.source = "banner";
+    v2.courses.push_back(hc2);
+
+    check(hist.savePlan(v2, "2026-11-24T10:02:00", err), "save v2");
+    check(hist.undoCount(histEmail, histSlug) == 2, "undo stack now has 2 snapshots");
+
+    // Undo v2 -> v1 and verify SQLite persisted v1
+    check(hist.undo(histEmail, histSlug, "2026-11-24T10:03:00", err), "undo v2 -> v1");
+    check(hist.find(histEmail, histSlug)->courses.size() == 1, "v1 restored in memory");
+    check(hist.undoCount(histEmail, histSlug) == 1 && hist.redoCount(histEmail, histSlug) == 1,
+          "counts updated after undo");
+    {
+        CoursePlanService checkDb(repo);
+        checkDb.loadAll();
+        check(checkDb.find(histEmail, histSlug)->courses.size() == 1, "undo persisted to SQLite");
+    }
+
+    // Redo v1 -> v2
+    check(hist.redo(histEmail, histSlug, "2026-11-24T10:04:00", err), "redo v1 -> v2");
+    check(hist.find(histEmail, histSlug)->courses.size() == 2, "v2 re-applied");
+    check(hist.undoCount(histEmail, histSlug) == 2 && hist.redoCount(histEmail, histSlug) == 0,
+          "counts updated after redo");
+
+    // Undo back to v1, then save a branching v3 -> must clear redo stack
+    check(hist.undo(histEmail, histSlug, "2026-11-24T10:05:00", err), "undo before branch");
+    check(hist.redoCount(histEmail, histSlug) == 1, "redo has v2 before branch");
+    CoursePlan v3 = v1;
+    v3.studyTerm = "Spring 2028";
+    check(hist.savePlan(v3, "2026-11-24T10:06:00", err), "save branching v3");
+    check(hist.redoCount(histEmail, histSlug) == 0, "new edit clears redo stack");
+
+    // Undo all the way back to empty baseline
+    check(hist.undo(histEmail, histSlug, "2026-11-24T10:07:00", err), "undo v3 -> v1");
+    check(hist.undo(histEmail, histSlug, "2026-11-24T10:08:00", err), "undo v1 -> empty");
+    check(hist.find(histEmail, histSlug)->courses.size() == 0, "empty baseline restored");
+    check(!hist.undo(histEmail, histSlug, "2026-11-24T10:09:00", err), "cannot undo past empty baseline");
+
+    // Bounded history cap (MAX_HISTORY_PER_PLAN = 20)
+    CoursePlan capPlan = v1;
+    for (int i = 0; i < CoursePlanService::MAX_HISTORY_PER_PLAN + 6; i++) {
+        capPlan.studyTerm = "Term " + to_string(i);
+        check(hist.savePlan(capPlan, "2026-11-24T11:00:00", err), "cap save " + to_string(i));
+    }
+    check(hist.undoCount(histEmail, histSlug) == CoursePlanService::MAX_HISTORY_PER_PLAN,
+          "undo stack capped at MAX_HISTORY_PER_PLAN");
+    check(hist.undo(histEmail, histSlug, "2026-11-24T11:01:00", err), "undo after cap");
+    check(hist.find(histEmail, histSlug)->studyTerm == "Term 24", "newest snapshot popped after cap");
 
     sqlite3_close(db);
     cout << "All course plan tests passed.\n";

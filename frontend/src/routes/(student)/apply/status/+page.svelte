@@ -1,5 +1,5 @@
 <script lang="ts">
-	// G3 (Malak): where the application is in IPSO's review.
+	// G3: where the application is in IPSO's review.
 	// The student sets Draft → Submitted; the admin side moves it to In Review, then Verified or Ineligible.
 	import PageHeader from '#lib/components/student/PageHeader.svelte';
 	import Icon from '#lib/components/student/Icon.svelte';
@@ -9,6 +9,17 @@
 	import type { AppStatus } from '#lib/student/types.ts';
 
 	const a = $derived(store.application);
+
+	// "1 received · 1 pending" instead of "2 of 2 requests".
+	const letterSummary = $derived.by(() => {
+		const count = (s: string) => store.myLetters.filter((l) => l.status === s).length;
+		const parts = [
+			count('Received') && `${count('Received')} received`,
+			count('Pending') && `${count('Pending')} pending`,
+			count('Declined') && `${count('Declined')} declined`
+		].filter(Boolean);
+		return parts.length ? parts.join(' · ') : 'No requests yet';
+	});
 
 	const STAGES: { status: AppStatus; title: string; detail: string }[] = [
 		{ status: 'Draft', title: 'Draft', detail: 'You are filling in the form. You can still change anything.' },
@@ -77,7 +88,7 @@
 			<div class="mt-2.5 text-lg sm:text-xl font-bold {store.hasLetter ? 'text-[#15803d]' : 'text-[#b45309]'}">
 				{store.hasLetter ? 'Received' : store.myLetters.length ? 'Pending' : 'Not requested'}
 			</div>
-			<div class="mt-1.5 text-xs sm:text-sm text-[#515f74]">{store.myLetters.length} of 2 requests</div>
+			<div class="mt-1.5 text-xs sm:text-sm text-[#515f74]">{letterSummary}</div>
 		</div>
 	</div>
 

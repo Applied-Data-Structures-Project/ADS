@@ -1,6 +1,6 @@
 // State for Group 3's pages (application, status, letters, doctor).
 //
-// The application, documents and letters live on the C++ server (Malak's HashMaps and Queues,
+// The application, documents and letters live on the C++ server (our HashMaps and Queues,
 // saved in SQLite). Each action below calls one route from docs/api.md through callServer(),
 // then updates this state so the pages redraw. The function names stayed the same as in the
 // mock version, so the pages barely changed.
@@ -67,6 +67,7 @@ interface ServerLetter {
 	studentName?: string;
 	studentMajor?: string;
 	studentGpa?: number;
+	queuePosition?: number;
 }
 
 /** What GET/PUT /api/me answers. */
@@ -584,7 +585,8 @@ class StudentStore {
 			status: l.status,
 			letterText: '',
 			requestedAt: l.requestedAt,
-			answeredAt: l.answeredAt
+			answeredAt: l.answeredAt,
+			queuePosition: l.queuePosition ?? 0
 		};
 	}
 
@@ -619,6 +621,9 @@ class StudentStore {
 		try {
 			const list = await callServer<ServerLetter[]>('GET', '/api/doctor/letters');
 			this.doctorLetters = list.map((l) => this.toLetter(l));
+			// What this doctor already answered, so the count survives a page reload.
+			const done = await callServer<ServerLetter[]>('GET', '/api/doctor/letters/answered');
+			this.doctorAnswered = done.map((l) => this.toLetter(l));
 		} catch (e) {
 			this.showToast(errorText(e));
 		}
@@ -762,6 +767,19 @@ class StudentStore {
 		} catch (e) {
 			return errorText(e);
 		}
+	}
+
+	/** DELETE /api/letters/<id>: take back a pending request. Returns an error message, or null. */
+	async withdrawLetter(id: number): Promise<string | null> {
+		const l = this.myLetters.find((x) => x.id === id);
+		try {
+			await callServer('DELETE', `/api/letters/${id}`);
+		} catch (e) {
+			return errorText(e);
+		}
+		await this.loadLetters();
+		if (l) this.showToast(`Request to ${l.doctorName} withdrawn.`);
+		return null;
 	}
 
 	/** Doctor: POST /api/doctor/letters/<id> with the letter. Returns an error message or null. */

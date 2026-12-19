@@ -2,6 +2,8 @@
 
 #include "bipartite.hpp"
 #include "heap.hpp"
+#include "hashmap.hpp"
+#include "mergesort.hpp"
 
 namespace
 {
@@ -135,6 +137,60 @@ void excludeLockedFromGraph(const LockedList &locks, BipartiteGraph<int, int> &g
         graph.exclude_node_set1(locks[i].studentIndex);
         graph.exclude_node_set2(locks[i].seatIndex);
     }
+}
+
+// Runs the matcher exactly the way option 1, 2 or 4 does and returns its answer
+// (pairs of student number and seat number). Same edges, same bonus, same locked
+// nodes left out, and the same graph function as runMostPlaced / runBestFit / runHighestScore.
+template <typename LockedList>
+Vector<Pair<int, int>> runChosenMatcher(AllocationOption option,
+                                        const AdminSeatTable &seats,
+                                        const AdminFitScorer &scorer,
+                                        int studentCount,
+                                        const LockedList &locks)
+{
+    double bonus = 0.0;                          // option 1 and option 4: no bonus
+    if (option == AllocationOption::BestFit)
+        bonus = studentCount + 1.0;              // option 2: the same bonus as runBestFit
+
+    BipartiteGraph<int, int> graph;
+    addEdgesToGraph(seats.buildEdges(scorer.pairs()), bonus, graph);
+    excludeLockedFromGraph(locks, graph);
+
+    if (option == AllocationOption::MostPlaced)
+        return graph.get_max_cardinality_matching();   // option 1: Hopcroft-Karp
+    return graph.get_max_weight_matching();             // options 2 and 4: Hungarian
+}
+
+// Which of the student's choices this university is: 1, 2 or 3, or 4 if they did not rank it.
+int choiceNumber(const AdminStudent &student, const std::string &slug)
+{
+    for (int k = 0; k < 3; ++k)
+    {
+        if (!student.prefs[k].empty() && student.prefs[k] == slug)
+            return k + 1;
+    }
+    return 4;
+}
+
+// The order of a university's "could fill" list, used by mergeSort.
+// 1. unplaced students first (moving them costs nobody a seat);
+// 2. then the smallest drop in preference (choiceHere - currentChoice);
+// 3. then the higher score at this university.
+// A full tie returns false both ways, so mergeSort keeps the student order.
+bool candidateComesBefore(const AdminMinimumCandidate &a, const AdminMinimumCandidate &b)
+{
+    bool aUnplaced = (a.currentChoice == 0);
+    bool bUnplaced = (b.currentChoice == 0);
+    if (aUnplaced != bUnplaced)
+        return aUnplaced;
+
+    int aDrop = a.choiceHere - a.currentChoice;
+    int bDrop = b.choiceHere - b.currentChoice;
+    if (aDrop != bDrop)
+        return aDrop < bDrop;
+
+    return a.scoreHere > b.scoreHere;
 }
 
 }
@@ -342,6 +398,113 @@ AdminMatchResult AdminAllocator::runHighestScore() const
     excludeLockedFromGraph(lockedPlacements, graph);
     Vector<Pair<int, int>> matched = graph.get_max_weight_matching();
     return buildResultWithLocks(students, universities, seats, scorer, lockedPlacements, matched);
+}
+
+// Minimum check: run option 1, 2 or 4 exactly as normal, then, for every university with a
+// minimum, report whether it was met and who could fill it. The matching is never changed.
+AdminMinimumReport AdminAllocator::runWithMinimumCheck(AllocationOption option,
+                                                       const Vector<AdminSeatMinimum> &minimums) const
+{
+    if (!valid())
+        return AdminMinimumReport();
+
+    int universityCount = universities.size();
+
+    // 1. The admin's minimums, by slug. If a slug repeats, the last one wins (like the seat table).
+    HashMap<std::string, int> minimumBySlug;
+    for (int i = 0; i < minimums.size(); ++i)
+        minimumBySlug.insert(minimums[i].slug, minimums[i].minimum);
+
+    // 2. One minimum per university, in list order (0 = no minimum). Slugs that are not in
+    //    the university list are never looked up, so they are ignored. A minimum below 0 or
+    //    above the university's seats makes the whole report invalid.
+    Vector<int> minimumOf(universityCount, 0);
+    for (int u = 0; u < universityCount; ++u)
+    {
+        const int *minimum = minimumBySlug.get(universities[u].slug);
+        if (minimum == nullptr)
+            continue;
+        if (*minimum < 0 || *minimum > seats.universitySeats(u).totalSeats)
+            return AdminMinimumReport();
+        minimumOf[u] = *minimum;
+    }
+
+    // 3. The normal run, done exactly as the chosen option does it.
+    Vector<Pair<int, int>> matched = runChosenMatcher(option, seats, scorer, students.size(), lockedPlacements);
+    AdminMatchResult match = buildResultWithLocks(students, universities, seats, scorer, lockedPlacements, matched);
+    if (!match.valid)
+        return AdminMinimumReport();
+
+    // 4. Where every student ended up: their university's position, or -1 if unplaced.
+    //    (buildResultWithLocks has already checked that every number here is in range.)
+    Vector<int> placedAt(students.size(), -1);
+    for (int i = 0; i < lockedPlacements.size(); ++i)
+        placedAt[lockedPlacements[i].studentIndex] = lockedPlacements[i].universityIndex;
+    for (int i = 0; i < matched.size(); ++i)
+        placedAt[matched[i].first] = seats.universityOfSeat(matched[i].second);
+
+    Vector<double> scoreOf = buildScoreLookup(scorer.pairs(), students.size(), universityCount);
+    Vector<int> pairOf = buildPairLookup(scorer.pairs(), students.size(), universityCount);
+
+    AdminMinimumReport report;
+
+    // 5. One check per university that has a minimum, in list order.
+    for (int u = 0; u < universityCount; ++u)
+    {
+        if (minimumOf[u] <= 0)
+            continue;
+
+        AdminUniversityMinimum section;
+        section.slug = universities[u].slug;
+        section.name = universities[u].name;
+        section.totalSeats = seats.universitySeats(u).totalSeats;
+        section.minimum = minimumOf[u];
+        section.filled = match.byUniversity[u].placed.size();   // locked students count too
+
+        if (section.filled >= section.minimum)
+        {
+            section.status = MinimumStatus::Met;   // couldFill stays empty
+            report.byUniversity.push_back(section);
+            continue;
+        }
+
+        // Everyone who could be moved here: not already here, not locked, and eligible here.
+        for (int s = 0; s < students.size(); ++s)
+        {
+            if (placedAt[s] == u || lockedStudent[s] || pairOf[s * universityCount + u] < 0)
+                continue;
+
+            AdminMinimumCandidate candidate;
+            candidate.student = students[s];
+            candidate.choiceHere = choiceNumber(students[s], universities[u].slug);
+            candidate.scoreHere = scoreOf[s * universityCount + u];
+
+            int now = placedAt[s];
+            if (now >= 0)
+            {
+                candidate.currentSlug = universities[now].slug;
+                candidate.currentChoice = choiceNumber(students[s], universities[now].slug);
+                candidate.currentScore = scoreOf[s * universityCount + now];
+            }
+            // otherwise unplaced: currentSlug "", currentChoice 0, currentScore 0 (the defaults)
+
+            section.couldFill.push_back(candidate);
+        }
+
+        mergeSort(section.couldFill, candidateComesBefore);
+
+        if (section.filled + section.couldFill.size() < section.minimum)
+            section.status = MinimumStatus::NotEnoughEligible;
+        else
+            section.status = MinimumStatus::NeedsMove;
+
+        report.byUniversity.push_back(section);
+    }
+
+    // 6. The normal result, untouched.
+    report.match = match;
+    report.valid = true;
+    return report;
 }
 
 // Option 3: one Heap per university holds that university's eligible students, ordered by

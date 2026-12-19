@@ -1,5 +1,4 @@
 // test_emails.cpp
-// Group 3 - Malak
 //
 // Checks that the letter service sends the right emails at the right time.
 // Uses FakeNotifier, so no real email is sent.

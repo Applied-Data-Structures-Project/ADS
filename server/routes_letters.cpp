@@ -23,6 +23,21 @@ static crow::json::wvalue letterJson(const LetterRequest& l) {
     return j;   // the letter text is NOT sent back to the student: it stays private
 }
 
+// Adds the student's name, major and GPA so the doctor knows who is asking (HashMap lookups).
+static void addStudentDetails(AppContext& ctx, const LetterRequest& l, crow::json::wvalue& item) {
+    Application* a = ctx.applications.find(l.studentEmail);
+    const StudentRecord* s = ctx.students.find(l.studentEmail);
+    string name = (a != nullptr && !a->firstName.empty()) ? a->firstName + " " + a->surname
+                                                          : (s != nullptr ? s->name : "");
+    string major = (a != nullptr && !a->major.empty()) ? a->major
+                                                       : (s != nullptr ? s->major : "");
+    double gpa = (a != nullptr && a->gpa > 0.0) ? a->gpa
+                                                : (s != nullptr && s->hasGpa ? s->gpa : 0.0);
+    item["studentName"] = name;
+    item["studentMajor"] = major;
+    item["studentGpa"] = gpa;
+}
+
 void registerLetterRoutes(App& app, AppContext& ctx) {
 
     // GET /api/letters
@@ -34,7 +49,25 @@ void registerLetterRoutes(App& app, AppContext& ctx) {
         lock_guard<mutex> guard(ctx.lock);
         Vector<LetterRequest> mine = ctx.letters.lettersOf(email);
         crow::json::wvalue j = crow::json::wvalue::list();
-        for (int i = 0; i < mine.size(); i++) j[i] = letterJson(mine[i]);
+        for (int i = 0; i < mine.size(); i++) {
+            j[i] = letterJson(mine[i]);
+            // 1 = next in that doctor's queue (only for Pending requests).
+            j[i]["queuePosition"] = ctx.letters.queuePosition(mine[i].id);
+        }
+        return crow::response(200, j);
+    });
+
+    // DELETE /api/letters/<id>   (withdraw a pending request)
+    CROW_ROUTE(app, "/api/letters/<int>").methods("DELETE"_method)
+    ([&ctx](const crow::request& req, int id) {
+        string email = currentUser(req);
+        if (email.empty()) return jsonError(401, "Sign in with your AUC account.");
+
+        lock_guard<mutex> guard(ctx.lock);
+        string error;
+        if (!ctx.letters.withdraw(id, email, error)) return jsonError(409, error);
+        crow::json::wvalue j;
+        j["withdrawn"] = id;
         return crow::response(200, j);
     });
 
@@ -88,18 +121,24 @@ void registerLetterRoutes(App& app, AppContext& ctx) {
         crow::json::wvalue j = crow::json::wvalue::list();
         for (int i = 0; i < pending.size(); i++) {
             crow::json::wvalue item = letterJson(pending[i]);
-            // Add the student's details so the doctor knows who is asking (HashMap lookup).
-            Application* a = ctx.applications.find(pending[i].studentEmail);
-            const StudentRecord* s = ctx.students.find(pending[i].studentEmail);
-            string name = (a != nullptr && !a->firstName.empty()) ? a->firstName + " " + a->surname
-                                                                  : (s != nullptr ? s->name : "");
-            string major = (a != nullptr && !a->major.empty()) ? a->major
-                                                               : (s != nullptr ? s->major : "");
-            double gpa = (a != nullptr && a->gpa > 0.0) ? a->gpa
-                                                        : (s != nullptr && s->hasGpa ? s->gpa : 0.0);
-            item["studentName"] = name;
-            item["studentMajor"] = major;
-            item["studentGpa"] = gpa;
+            addStudentDetails(ctx, pending[i], item);
+            j[i] = std::move(item);
+        }
+        return crow::response(200, j);
+    });
+
+    // GET /api/doctor/letters/answered   (what this doctor already sent or declined, newest first)
+    CROW_ROUTE(app, "/api/doctor/letters/answered").methods("GET"_method)
+    ([&ctx](const crow::request& req) {
+        string email = currentUser(req);
+        if (email.empty()) return jsonError(401, "Sign in with your AUC account.");
+
+        lock_guard<mutex> guard(ctx.lock);
+        Vector<LetterRequest> done = ctx.letters.answeredBy(email);
+        crow::json::wvalue j = crow::json::wvalue::list();
+        for (int i = 0; i < done.size(); i++) {
+            crow::json::wvalue item = letterJson(done[i]);
+            addStudentDetails(ctx, done[i], item);
             j[i] = std::move(item);
         }
         return crow::response(200, j);

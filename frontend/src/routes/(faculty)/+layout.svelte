@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Frame for faculty pages (G3 Malak): doctors answer recommendation letter requests here.
+	// Frame for faculty pages (G3): doctors answer recommendation letter requests here.
 	import { onMount, type Snippet } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -26,7 +26,7 @@
 		},
 		{
 			section: 'Demo',
-			items: [{ href: '/apply', label: 'Back to Student View', short: 'Student', icon: 'profile' }]
+			items: [{ href: '/apply', label: 'Student View', short: 'Student', icon: 'profile' }]
 		}
 	]);
 

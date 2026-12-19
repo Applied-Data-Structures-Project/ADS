@@ -178,6 +178,12 @@ int main() {
     }
     CROW_LOG_INFO << "Universities loaded: " << universityService.count();
 
+    // Trie for the Explore search box: every word of every name, city and country.
+    SearchService searchService;
+    searchService.build(universityService.all());
+    CROW_LOG_INFO << "Search trie: " << searchService.wordCount() << " words, "
+                  << searchService.nodeCount() << " nodes";
+
     SmtpNotifier smtp;   // real emails if SMTP_USER/SMTP_PASS are set, otherwise printed
     letters.setNotifier(&smtp, envOr("SITE_URL", "http://localhost:5173"), "30 November");
 
@@ -265,6 +271,61 @@ int main() {
            });
     
 
+    
+    // Return universities similar to the selected one.
+    CROW_ROUTE(app, "/api/universities/<string>/similar")
+    ([&universityService](std::string slug) {
+
+        if (universityService.find(slug) == nullptr) {
+            crow::json::wvalue error;
+            error["message"] = "University not found";
+
+            return crow::response(404, error);
+        }
+
+        Vector<SimilarUniversity> matches =
+            universityService.similar(slug);
+
+        const Vector<University>& universities =
+            universityService.all();
+
+        crow::json::wvalue response;
+        crow::json::wvalue::list list;
+
+        for (int i = 0; i < matches.size(); i++) {
+
+            const SimilarUniversity& match = matches[i];
+            const University& u = universities[match.index];
+
+            crow::json::wvalue item;
+
+            item["slug"] = u.slug;
+            item["name"] = u.name;
+            item["city"] = u.city;
+            item["country"] = u.country;
+            item["score"] = match.score;
+            item["comparedWeight"] = match.comparedWeight;
+
+            crow::json::wvalue::list reasons;
+
+            for (int j = 0; j < match.reasons.size(); j++) {
+                crow::json::wvalue reason;
+                reason = match.reasons[j];
+                reasons.push_back(std::move(reason));
+            }
+
+            item["reasons"] = std::move(reasons);
+
+            list.push_back(std::move(item));
+        }
+
+        response["recommendations"] = std::move(list);
+
+        return crow::response(200, response);
+    });
+
+    
+    
     CROW_ROUTE(app, "/api/universities/<string>")
        ([&universityService](std::string slug) {
            // Ask the UniversityService to find this university.
@@ -330,6 +391,7 @@ int main() {
     registerRecommendationRoutes(app, ctx);
     registerCoursePlanRoutes(app, ctx);
     registerAdminRoutes(app, ctx);
+    registerSearchRoutes(app, searchService);
 
     CROW_LOG_INFO << "Database: " << dbPath;
     app.port(port).multithreaded().run();

@@ -10,7 +10,18 @@
 
 using namespace std;
 
-// This class manages searching and finding universities.
+
+
+class SimilarUniversity {
+public:
+    int index = -1;
+    double score= 0.0;
+    int comparedWeight = 0;
+    Vector<string> reasons;
+};
+
+
+// This class manages data and searching.
 class UniversityService {
 
 private:
@@ -40,5 +51,8 @@ public:
 
     // Searches universities by name.
     Vector<University> search(string name, string country, string region);
+    
+    Vector<SimilarUniversity> similar(const string& slug);
+
 
 };

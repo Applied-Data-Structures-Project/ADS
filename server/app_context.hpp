@@ -1,7 +1,6 @@
 #pragma once
 
 // app_context.hpp
-// Group 3 - Malak
 //
 // What every route file needs: the services, where uploads go, and a few small helpers.
 // main.cpp creates ONE AppContext when the server starts and gives it to each route file.
@@ -18,6 +17,7 @@
 #include "services/letter_service.hpp"
 #include "services/student_service.hpp"
 #include "services/university_service.hpp"
+#include "services/search_service.hpp"
 
 using App = crow::App<crow::CORSHandler>;
 
@@ -51,6 +51,7 @@ void registerDiscoveryRoutes(App& app, AppContext& ctx);
 void registerRecommendationRoutes(App& app, AppContext& ctx);
 void registerCoursePlanRoutes(App& app, AppContext& ctx);
 void registerAdminRoutes(App& app, AppContext& ctx);
+void registerSearchRoutes(App& app, const SearchService& search);   // Trie autocomplete
 
 // ---------- helpers shared by the route files (routes_common.cpp) ----------
 
