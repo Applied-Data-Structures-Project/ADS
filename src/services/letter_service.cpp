@@ -6,6 +6,8 @@
 
 #include "services/letter_service.hpp"
 
+#include "mergesort.hpp"
+
 using namespace std;
 
 LetterService::LetterService(ApplicationRepo& repo) : repo(repo) {}
@@ -171,6 +173,18 @@ Vector<LetterRequest> LetterService::pendingFor(const string& doctorEmail) {
         if (l != nullptr && l->status == "Pending") out.push_back(*l);
         q->push(id);
     }
+    return out;
+}
+
+Vector<LetterRequest> LetterService::answeredBy(const string& doctorEmail) const {
+    Vector<LetterRequest> out;
+    // Answered requests have already left the doctor's queue, so look at every
+    // request in the HashMap and keep this doctor's answered ones.
+    requests.forEach([&](const int&, const LetterRequest& l) {
+        if (l.doctorEmail == doctorEmail && l.status != "Pending") out.push_back(l);
+    });
+    // Newest answer first. The dates are "YYYY-MM-DDTHH:MM:SS", so text order is time order.
+    mergeSort(out, [](const LetterRequest& a, const LetterRequest& b) { return a.answeredAt > b.answeredAt; });
     return out;
 }
 

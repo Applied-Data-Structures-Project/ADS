@@ -619,6 +619,9 @@ class StudentStore {
 		try {
 			const list = await callServer<ServerLetter[]>('GET', '/api/doctor/letters');
 			this.doctorLetters = list.map((l) => this.toLetter(l));
+			// What this doctor already answered, so the count survives a page reload.
+			const done = await callServer<ServerLetter[]>('GET', '/api/doctor/letters/answered');
+			this.doctorAnswered = done.map((l) => this.toLetter(l));
 		} catch (e) {
 			this.showToast(errorText(e));
 		}

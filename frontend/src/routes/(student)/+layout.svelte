@@ -27,14 +27,14 @@
 				{ href: '/explore', label: 'Explore Universities', short: 'Explore', icon: 'explore' },
 				{
 					href: '/saved',
-					label: 'Saved Universities',
+					label: 'Saved Schools',
 					short: 'Saved',
 					icon: 'saved',
 					badge: store.savedCount
 				},
 				{
 					href: '/courses',
-					label: 'Course Equivalencies',
+					label: 'Course Planner',
 					short: 'Courses',
 					icon: 'book',
 					badge: coursePlans.plans.length
@@ -46,7 +46,7 @@
 			items: [
 				{ href: '/apply', label: 'Application Form', short: 'Apply', icon: 'apply' },
 				{ href: '/apply/status', label: 'Application Status', short: 'Status', icon: 'status' },
-				{ href: '/letters', label: 'Recommendation Letter', short: 'Letters', icon: 'letters', badge: pendingLetters }
+				{ href: '/letters', label: 'Letters', short: 'Letters', icon: 'letters', badge: pendingLetters }
 			]
 		},
 		{

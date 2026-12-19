@@ -42,6 +42,10 @@ public:
     // For the doctor's page: pending requests, oldest first.
     Vector<LetterRequest> pendingFor(const std::string& doctorEmail);
 
+    // For the doctor's page: requests this doctor already answered (sent or
+    // declined), newest first. Goes over every request once: O(n log n) with the sort.
+    Vector<LetterRequest> answeredBy(const std::string& doctorEmail) const;
+
     // Used by submit: has at least one doctor sent a letter?
     bool hasReceivedLetter(const std::string& studentEmail) const;
 

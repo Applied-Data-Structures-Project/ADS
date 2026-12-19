@@ -10,6 +10,13 @@
 	let doctorName = $state('');
 	let doctorEmail = $state('');
 	let error = $state<string | null>(null);
+
+	// Turns "2026-11-21T15:51:32" into "21 Nov 2026, 3:51 pm".
+	function niceDate(ts: string): string {
+		const d = new Date(ts);
+		if (!ts || isNaN(d.getTime())) return ts; // unknown format: show it as it is
+		return d.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
+	}
 	let busy = $state(false); // true while waiting for the server, so a double click sends once
 
 	const active = $derived(store.myLetters.filter((l) => l.status !== 'Declined').length);
@@ -80,7 +87,7 @@
 								<div class="font-semibold text-[15px] text-[#0b1c30]">{l.doctorName}</div>
 								<div class="text-xs sm:text-[13px] text-[#515f74] font-mono-num truncate">{l.doctorEmail}</div>
 								<div class="text-xs text-[#515f74] mt-0.5">
-									Requested {l.requestedAt}{l.answeredAt ? ` · answered ${l.answeredAt}` : ''}
+									Requested {niceDate(l.requestedAt)}{l.answeredAt ? ` · answered ${niceDate(l.answeredAt)}` : ''}
 								</div>
 							</div>
 							<span class="px-2.5 py-1 rounded-full text-xs font-semibold self-start sm:self-auto {pill(l.status)}">{l.status}</span>

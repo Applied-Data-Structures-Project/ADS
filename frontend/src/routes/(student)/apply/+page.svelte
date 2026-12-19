@@ -664,7 +664,7 @@
 									</div>
 								</div>
 								{#if doc}
-									<div class="text-xs text-[#515f74] font-mono-num truncate">{doc.fileName} · {doc.sizeKb} KB · {doc.uploadedAt}</div>
+									<div class="text-xs text-[#515f74] font-mono-num truncate">{[doc.fileName, doc.sizeKb > 0 ? `${doc.sizeKb} KB` : '', doc.uploadedAt].filter(Boolean).join(' · ')}</div>
 								{/if}
 								{#if uploadErrors[d.type]}
 									<div class="text-xs font-semibold text-[#ba1a1a]" role="alert">{uploadErrors[d.type]}</div>

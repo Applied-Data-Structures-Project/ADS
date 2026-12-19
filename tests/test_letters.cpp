@@ -53,6 +53,12 @@ int main() {
     CHECK(letters.answer(third, rana, false, "", now, err), "Dr. Rana declines");
     CHECK(letters.hasReceivedLetter(omar), "Omar has his letter");
 
+    printf("Answered history for the doctor's page\n");
+    CHECK(letters.answeredBy(hany).size() >= 1, "Dr. Hany sees the letters he already answered");
+    CHECK(letters.answeredBy(hany).size() == 0 || letters.answeredBy(hany)[0].status != "Pending",
+          "answered history has no pending requests");
+    CHECK(letters.answeredBy("nobody@aucegypt.edu").size() == 0, "a doctor with no requests has no history");
+
     printf("Restart (loadAll)\n");
     LetterService restarted(repo);
     restarted.loadAll();

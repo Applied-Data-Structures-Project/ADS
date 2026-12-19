@@ -26,7 +26,7 @@
 		},
 		{
 			section: 'Demo',
-			items: [{ href: '/apply', label: 'Back to Student View', short: 'Student', icon: 'profile' }]
+			items: [{ href: '/apply', label: 'Student View', short: 'Student', icon: 'profile' }]
 		}
 	]);
 

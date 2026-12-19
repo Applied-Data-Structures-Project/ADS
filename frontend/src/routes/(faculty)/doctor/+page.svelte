@@ -13,6 +13,13 @@
 	const front = $derived(store.doctorQueue[0]);
 	const waiting = $derived(store.doctorQueue.slice(1));
 
+	// "2026-11-21T15:51:32" -> "21 Nov, 3:51 pm"
+	function niceDate(ts: string): string {
+		const d = new Date(ts);
+		if (!ts || isNaN(d.getTime())) return ts;
+		return d.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
+	}
+
 	async function send() {
 		if (!front || busy) return;
 		busy = true;
@@ -51,7 +58,7 @@
 		</div>
 		<div class="col-span-2 lg:col-span-1 bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-[#c6c6cd]/40">
 			<div class="text-xs sm:text-[13px] font-semibold uppercase tracking-wider text-[#515f74]">Oldest request</div>
-			<div class="mt-2.5 text-lg sm:text-xl font-bold text-[#0b1c30] font-mono-num">{front?.requestedAt ?? '—'}</div>
+			<div class="mt-2.5 text-lg sm:text-xl font-bold text-[#0b1c30] font-mono-num">{front ? niceDate(front.requestedAt) : '—'}</div>
 		</div>
 	</div>
 
@@ -121,7 +128,7 @@
 						<span class="font-mono-num text-xs font-bold text-[#515f74]">{i + 2}</span>
 						<div class="min-w-0 flex-1">
 							<div class="text-sm font-medium text-[#0b1c30] truncate">{l.studentName}</div>
-							<div class="text-xs text-[#515f74]">{l.requestedAt}</div>
+							<div class="text-xs text-[#515f74]">{niceDate(l.requestedAt)}</div>
 						</div>
 					</div>
 				{:else}
