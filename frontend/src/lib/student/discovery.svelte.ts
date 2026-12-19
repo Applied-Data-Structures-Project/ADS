@@ -5,6 +5,7 @@
 // compare tray and acts as an offline cache if the C++ server is not running.
 
 import { catalog } from '../explore/catalog.svelte.ts';
+import type { PartnerDemand } from '../explore/demand.ts';
 import type { UniversityRecord } from '../explore/universities.ts';
 import { callServer, ServerError } from './api.ts';
 
@@ -60,6 +61,11 @@ interface ServerRecommendationsResponse {
 	algorithm: string;
 	count: number;
 	recommendations: ServerRecommendation[];
+}
+
+interface ServerDemandResponse {
+	count: number;
+	items: PartnerDemand[];
 }
 
 /** Real slugs, one per region, used only if the C++ backend is offline on a first visit. */
@@ -142,11 +148,14 @@ class DiscoveryStore {
 	savedLoading = $state(false);
 	recommendations = $state<ServerRecommendation[]>([]);
 	recommendationsFromServer = $state(false);
+	demandBySlug = $state<Record<string, PartnerDemand>>({});
+	demandLoaded = $state(false);
 	initialized = $state(false);
 	serverConnected = $state(false);
 
 	private accountId = '';
 	private savedSortSeq = 0;
+	private demandPromise: Promise<boolean> | null = null;
 
 	/** The saved schools, in the order they were saved. */
 	saved = $derived(catalog.bySlugs(this.savedSlugs));
@@ -187,6 +196,7 @@ class DiscoveryStore {
 			this.notifications = Array.isArray(notifRes.notifications) ? notifRes.notifications : [];
 			this.serverConnected = true;
 			this.persist();
+			void this.loadDemand();
 			return true;
 		} catch {
 			// Offline fallback: if nothing was cached yet, populate demo defaults so UI stays usable.
@@ -253,6 +263,38 @@ class DiscoveryStore {
 			this.recommendationsFromServer = false;
 			return false;
 		}
+	}
+
+	/** Fetch aggregate partner demand & competitiveness tiers (GET /api/demand). */
+	async loadDemand(): Promise<boolean> {
+		if (this.demandPromise) return this.demandPromise;
+		this.demandPromise = (async () => {
+			try {
+				const res = await callServer<ServerDemandResponse>('GET', '/api/demand');
+				if (Array.isArray(res.items)) {
+					const map: Record<string, PartnerDemand> = {};
+					for (const item of res.items) {
+						if (item && typeof item.slug === 'string') {
+							map[item.slug] = item;
+						}
+					}
+					this.demandBySlug = map;
+					this.demandLoaded = true;
+					this.serverConnected = true;
+					return true;
+				}
+				return false;
+			} catch {
+				return false;
+			} finally {
+				this.demandPromise = null;
+			}
+		})();
+		return this.demandPromise;
+	}
+
+	demandOf(slug: string): PartnerDemand | null {
+		return this.demandBySlug[slug] ?? null;
 	}
 
 	/** Re-fetch notifications from GET /api/notifications after backend events (submit, letters, profile). */

@@ -851,6 +851,112 @@ bool AdminRepo::deleteSavedRun(int runId)
     return true;
 }
 
+Vector<AdminFinalizedPlacement> AdminRepo::loadFinalizedPlacements()
+{
+    Vector<AdminFinalizedPlacement> result;
+    if (!db)
+        return result;
+
+    const char *sql =
+        "SELECT cycle, student_email, university_slug, university_name, seat_label, "
+        "pref_rank, score, finalized_by, finalized_at "
+        "FROM admin_finalized_placements "
+        "ORDER BY finalized_at DESC, student_email ASC";
+
+    sqlite3_stmt *stmt = nullptr;
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK)
+        return result;
+
+    while (sqlite3_step(stmt) == SQLITE_ROW)
+    {
+        AdminFinalizedPlacement f;
+        f.cycle = colText(stmt, 0);
+        f.studentEmail = colText(stmt, 1);
+        f.universitySlug = colText(stmt, 2);
+        f.universityName = colText(stmt, 3);
+        f.seatLabel = colText(stmt, 4);
+        f.prefRank = colInt(stmt, 5, 0);
+        f.rankLabel = (f.prefRank == 1)   ? "#1 Choice"
+                      : (f.prefRank == 2) ? "#2 Choice"
+                      : (f.prefRank == 3) ? "#3 Choice"
+                                          : "Unranked Eligible";
+        f.score = colDouble(stmt, 6, 0.0);
+        f.finalizedBy = colText(stmt, 7);
+        f.finalizedAt = colText(stmt, 8);
+        result.push_back(f);
+    }
+
+    sqlite3_finalize(stmt);
+    return result;
+}
+
+bool AdminRepo::upsertFinalizedPlacement(const AdminFinalizedPlacement &rec)
+{
+    if (!db)
+        return false;
+
+    const char *sql =
+        "INSERT OR REPLACE INTO admin_finalized_placements ("
+        "cycle, student_email, university_slug, university_name, seat_label, "
+        "pref_rank, score, finalized_by, finalized_at"
+        ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
+    sqlite3_stmt *stmt = nullptr;
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK)
+        return false;
+
+    bindTextOrNull(stmt, 1, rec.cycle);
+    bindTextOrNull(stmt, 2, rec.studentEmail);
+    bindTextOrNull(stmt, 3, rec.universitySlug);
+    bindTextOrNull(stmt, 4, rec.universityName);
+    sqlite3_bind_text(stmt, 5, rec.seatLabel.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_int(stmt, 6, rec.prefRank);
+    sqlite3_bind_double(stmt, 7, rec.score);
+    sqlite3_bind_text(stmt, 8, rec.finalizedBy.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 9, rec.finalizedAt.c_str(), -1, SQLITE_TRANSIENT);
+
+    bool ok = (sqlite3_step(stmt) == SQLITE_DONE);
+    sqlite3_finalize(stmt);
+    return ok;
+}
+
+bool AdminRepo::deleteFinalizedPlacement(const string &cycle, const string &studentEmail)
+{
+    if (!db)
+        return false;
+
+    const char *sql =
+        "DELETE FROM admin_finalized_placements WHERE cycle = ? AND student_email = ?";
+    sqlite3_stmt *stmt = nullptr;
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK)
+        return false;
+
+    bindTextOrNull(stmt, 1, cycle);
+    bindTextOrNull(stmt, 2, studentEmail);
+
+    bool ok = (sqlite3_step(stmt) == SQLITE_DONE) && (sqlite3_changes(db) > 0);
+    sqlite3_finalize(stmt);
+    return ok;
+}
+
+int AdminRepo::deleteFinalizedPlacementsForCycle(const string &cycle)
+{
+    if (!db)
+        return 0;
+
+    const char *sql = "DELETE FROM admin_finalized_placements WHERE cycle = ?";
+    sqlite3_stmt *stmt = nullptr;
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK)
+        return 0;
+
+    bindTextOrNull(stmt, 1, cycle);
+    int removed = 0;
+    if (sqlite3_step(stmt) == SQLITE_DONE)
+        removed = sqlite3_changes(db);
+    sqlite3_finalize(stmt);
+    return removed;
+}
+
 bool AdminRepo::seedDemoBatch(const Vector<StudentRecord> &students,
                               const Vector<Application> &applications,
                               const Vector<ApplicationDocument> &documents,
@@ -1094,6 +1200,7 @@ int AdminRepo::clearDemoBatch()
 
     execSql(db, "DELETE FROM letters WHERE student_email IN (SELECT student_email FROM admin_application_reviews WHERE is_demo = 1);");
     execSql(db, "DELETE FROM application_documents WHERE student_email IN (SELECT student_email FROM admin_application_reviews WHERE is_demo = 1);");
+    execSql(db, "DELETE FROM admin_finalized_placements WHERE student_email IN (SELECT student_email FROM admin_application_reviews WHERE is_demo = 1);");
     execSql(db, "DELETE FROM applications WHERE student_email IN (SELECT student_email FROM admin_application_reviews WHERE is_demo = 1);");
     execSql(db, "DELETE FROM students WHERE email IN (SELECT student_email FROM admin_application_reviews WHERE is_demo = 1);");
     // Optional discovery tables if present

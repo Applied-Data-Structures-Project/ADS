@@ -14,6 +14,8 @@ void BipartiteGraph<T1, T2>::add_node_set1(T1 item){
     }
     id_to_set1[num_set1++] = item;
     adj_list.resize(num_set1);
+    // [CHANGE] New Set 1 vertex starts active (included in matching).
+    active_set1.push_back(true);
 }
 
 template<class T1,class T2>
@@ -23,6 +25,62 @@ void BipartiteGraph<T1, T2>::add_node_set2(T2 item){
         id_to_set2.resize(num_set2 + 1);
     }
     id_to_set2[num_set2++] = item;
+    // [CHANGE] New Set 2 vertex starts active (included in matching).
+    active_set2.push_back(true);
+}
+
+// [CHANGE] Generic node exclusion/inclusion helpers: toggle a vertex's active flag in O(1)
+// average time without modifying adjacency lists or deleting edges.
+template<class T1,class T2>
+bool BipartiteGraph<T1, T2>::exclude_node_set1(const T1& item) {
+    int* id = set1_ids.get(item);
+    if (id == nullptr) return false;
+    active_set1[*id] = false;
+    return true;
+}
+
+template<class T1,class T2>
+bool BipartiteGraph<T1, T2>::include_node_set1(const T1& item) {
+    int* id = set1_ids.get(item);
+    if (id == nullptr) return false;
+    active_set1[*id] = true;
+    return true;
+}
+
+template<class T1,class T2>
+bool BipartiteGraph<T1, T2>::exclude_node_set2(const T2& item) {
+    int* id = set2_ids.get(item);
+    if (id == nullptr) return false;
+    active_set2[*id] = false;
+    return true;
+}
+
+template<class T1,class T2>
+bool BipartiteGraph<T1, T2>::include_node_set2(const T2& item) {
+    int* id = set2_ids.get(item);
+    if (id == nullptr) return false;
+    active_set2[*id] = true;
+    return true;
+}
+
+template<class T1,class T2>
+bool BipartiteGraph<T1, T2>::is_node_set1_active(const T1& item) const {
+    const int* id = set1_ids.get(item);
+    if (id == nullptr) return false;
+    return active_set1[*id];
+}
+
+template<class T1,class T2>
+bool BipartiteGraph<T1, T2>::is_node_set2_active(const T2& item) const {
+    const int* id = set2_ids.get(item);
+    if (id == nullptr) return false;
+    return active_set2[*id];
+}
+
+template<class T1,class T2>
+void BipartiteGraph<T1, T2>::clear_exclusions() {
+    for (int i = 0; i < active_set1.size(); ++i) active_set1[i] = true;
+    for (int j = 0; j < active_set2.size(); ++j) active_set2[j] = true;
 }
 
 template<class T1,class T2>
@@ -53,7 +111,8 @@ bool BipartiteGraph<T1,T2>::hk_bfs(){
 
     // Every free set1 node starts at layer 0
     for (int u = 0; u < num_set1; ++u) {
-        if (match_set1[u] == -1) {
+        // [CHANGE] Skip excluded Set 1 vertices during Hopcroft-Karp BFS.
+        if (active_set1[u] && match_set1[u] == -1) {
             dist[u] = 0;
             queue.push(u); // push into Queue
         }
@@ -71,6 +130,8 @@ bool BipartiteGraph<T1,T2>::hk_bfs(){
 
         for (int k = 0; k < (int)adj_list[u].size(); ++k) {
             int v = adj_list[u][k].to;
+            // [CHANGE] Skip edges pointing to excluded Set 2 vertices.
+            if (!active_set2[v]) continue;
             int w = match_set2[v]; // set1 node currently matched to v
 
             if (w == -1) {
@@ -91,6 +152,8 @@ template<class T1,class T2>
 bool BipartiteGraph<T1,T2>::hk_dfs(int set1_id){
     for (int k = 0; k < (int)adj_list[set1_id].size(); ++k) {
         int v = adj_list[set1_id][k].to;
+        // [CHANGE] Skip edges pointing to excluded Set 2 vertices.
+        if (!active_set2[v]) continue;
         int w = match_set2[v];
 
         // Case 1: v is free -> path ends here.
@@ -120,8 +183,12 @@ Vector<Pair<T1,T2>> BipartiteGraph<T1,T2>::get_max_cardinality_matching() {
     // 1. GREEDY WARM-UP PHASE
     // ==========================================
     for (int u = 0; u < num_set1; ++u) {
+        // [CHANGE] Ignore excluded Set 1 vertices in greedy warm-up.
+        if (!active_set1[u]) continue;
         for (int k = 0; k < (int)adj_list[u].size(); ++k) {
             int v = adj_list[u][k].to;
+            // [CHANGE] Ignore excluded Set 2 vertices in greedy warm-up.
+            if (!active_set2[v]) continue;
             
             // If internship 'v' is free, pair student 'u' with 'v' immediately
             if (match_set2[v] == -1) {
@@ -138,7 +205,8 @@ Vector<Pair<T1,T2>> BipartiteGraph<T1,T2>::get_max_cardinality_matching() {
     // Runs BFS/DFS phases only for nodes that greedy missed or couldn't pair easily
     while (hk_bfs()) {
         for (int u = 0; u < num_set1; ++u) {
-            if (match_set1[u] == -1) {
+            // [CHANGE] Only start augmenting paths from active Set 1 vertices.
+            if (active_set1[u] && match_set1[u] == -1) {
                 hk_dfs(u);
             }
         }
@@ -146,7 +214,8 @@ Vector<Pair<T1,T2>> BipartiteGraph<T1,T2>::get_max_cardinality_matching() {
 
     // Post-processing: collect matched pairs
     for (int u = 0; u < num_set1; ++u) {
-        if (match_set1[u] != -1) {
+        // [CHANGE] Ensure only active vertex pairs are emitted.
+        if (active_set1[u] && match_set1[u] != -1 && active_set2[match_set1[u]]) {
             result.push_back({id_to_set1[u], id_to_set2[match_set1[u]]});
         }
     }
@@ -155,14 +224,35 @@ Vector<Pair<T1,T2>> BipartiteGraph<T1,T2>::get_max_cardinality_matching() {
 
 template<class T1,class T2>
 void BipartiteGraph<T1, T2>::prepare_hungarian_matrix() {
+    // [CHANGE] Compact only active Set 1 and Set 2 vertices into dense rows/cols
+    // so excluded nodes are left out and solve_hungarian() runs on a smaller K x K matrix.
+    active_u_ids = Vector<int>();
+    active_v_ids = Vector<int>();
+    for (int i = 0; i < num_set1; ++i) {
+        if (active_set1[i]) active_u_ids.push_back(i);
+    }
+    Vector<int> compact_v(num_set2, -1);
+    for (int j = 0; j < num_set2; ++j) {
+        if (active_set2[j]) {
+            compact_v[j] = active_v_ids.size();
+            active_v_ids.push_back(j);
+        }
+    }
+
+    if (active_u_ids.size() == 0 || active_v_ids.size() == 0) {
+        cost_matrix = Vector<Vector<double>>();
+        return;
+    }
+
     // hungarian works on nxn matrix so we make dummy nodes to balance it
-    int K = std::max(num_set1, num_set2);
+    int K = std::max(active_u_ids.size(), active_v_ids.size());
 
     // hungarian views lower weight as better so we invert cost
     double max_weight = 0.0;
-    for (int i = 0; i < num_set1; ++i) {
-        for (const Edge& edge : adj_list[i]) {
-            if (edge.weight > max_weight) {
+    for (int row = 0; row < active_u_ids.size(); ++row) {
+        int orig_u = active_u_ids[row];
+        for (const Edge& edge : adj_list[orig_u]) {
+            if (compact_v[edge.to] >= 0 && edge.weight > max_weight) {
                 max_weight = edge.weight;
             }
         }
@@ -170,12 +260,15 @@ void BipartiteGraph<T1, T2>::prepare_hungarian_matrix() {
 
     cost_matrix.assign(K, Vector<double>(K, max_weight));
 
-    for (int i = 0; i < num_set1; ++i) {
-        for (const Edge& edge : adj_list[i]) {
+    for (int row = 0; row < active_u_ids.size(); ++row) {
+        int orig_u = active_u_ids[row];
+        for (const Edge& edge : adj_list[orig_u]) {
+            int col = compact_v[edge.to];
+            if (col < 0) continue;
             double inverted_cost = max_weight - edge.weight;
             // if more than one edge connects same 2 nodes we only consider lowest cost
-            if (inverted_cost < cost_matrix[i][edge.to]) {
-                cost_matrix[i][edge.to] = inverted_cost;
+            if (inverted_cost < cost_matrix[row][col]) {
+                cost_matrix[row][col] = inverted_cost;
             }
         }
     }
@@ -453,22 +546,27 @@ Vector<Pair<T1, T2>> BipartiteGraph<T1, T2>::get_max_weight_matching() {
     if (num_set1 == 0 || num_set2 == 0) return result;
 
     prepare_hungarian_matrix();
+    // [CHANGE] If all vertices on either side were excluded, return an empty matching.
+    if (active_u_ids.size() == 0 || active_v_ids.size() == 0) return result;
     solve_hungarian();
 
     // take the final matching to be only ones where you arent connected to dummy node
-    for (int i = 0; i < num_set1; ++i) {
-        int matched_j = match_set1[i];
-        if (matched_j >= 0 && matched_j < num_set2) {
+    // [CHANGE] Map compacted Hungarian row/col indices back to original active vertex IDs.
+    for (int row = 0; row < active_u_ids.size(); ++row) {
+        int matched_col = match_set1[row];
+        if (matched_col >= 0 && matched_col < active_v_ids.size()) {
+            int orig_u = active_u_ids[row];
+            int orig_v = active_v_ids[matched_col];
             // if connection not in original then its dummy so disregard
             bool valid_edge = false;
-            for (const Edge& edge : adj_list[i]) {
-                if (edge.to == matched_j && edge.weight > 0.0) {
+            for (const Edge& edge : adj_list[orig_u]) {
+                if (edge.to == orig_v && edge.weight > 0.0) {
                     valid_edge = true;
                     break;
                 }
             }
             if (valid_edge) {
-                result.push_back({id_to_set1[i], id_to_set2[matched_j]});
+                result.push_back({id_to_set1[orig_u], id_to_set2[orig_v]});
             }
         }
     }

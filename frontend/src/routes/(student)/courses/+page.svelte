@@ -9,6 +9,7 @@
 	import Icon from '#lib/components/student/Icon.svelte';
 	import PartnerSelect from '#lib/components/student/PartnerSelect.svelte';
 	import AiCatalogAdvisor from '#lib/components/student/AiCatalogAdvisor.svelte';
+	import ReverseCourseFinder from '#lib/components/student/ReverseCourseFinder.svelte';
 	import { catalog } from '#lib/explore/catalog.svelte.ts';
 	import type { UniversityRecord } from '#lib/explore/universities.ts';
 	import { callServer, errorText } from '#lib/student/api.ts';
@@ -70,6 +71,9 @@
 		'https://generalssb-prod.ec.aucegypt.edu/BannerExtensibility/customPage/page/TransferEquivalence';
 	const MAX_COURSES = 15;
 	const PAGE_SIZE = 100;
+
+	type PlannerMode = 'partner' | 'reverse';
+	let activeMode = $state<PlannerMode>('partner');
 
 	// ---- Host university selection ----
 	let selectedSlug = $state('');
@@ -208,6 +212,26 @@
 	function handleWindowKeydown(event: KeyboardEvent) {
 		if (event.key === 'Escape' && deptOpen) {
 			deptOpen = false;
+			return;
+		}
+		if (activeMode !== 'partner' || !selectedSlug) return;
+		const target = event.target as HTMLElement | null;
+		const tag = target?.tagName?.toLowerCase() ?? '';
+		if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
+			return;
+		}
+		if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+		const key = event.key.toLowerCase();
+		if (key === 'z' && !event.shiftKey) {
+			if (undoCount > 0 && !coursePlans.saving && !coursePlans.historyBusy) {
+				event.preventDefault();
+				void handleUndo();
+			}
+		} else if (key === 'y' || (key === 'z' && event.shiftKey)) {
+			if (redoCount > 0 && !coursePlans.saving && !coursePlans.historyBusy) {
+				event.preventDefault();
+				void handleRedo();
+			}
 		}
 	}
 
@@ -229,6 +253,10 @@
 				c.aucEquivalent.trim() !== ''
 		)
 	);
+
+	const currentSavedPlan = $derived(selectedSlug ? coursePlans.bySlug(selectedSlug) : null);
+	const undoCount = $derived(currentSavedPlan?.undoCount ?? 0);
+	const redoCount = $derived(currentSavedPlan?.redoCount ?? 0);
 
 	const plannedCountBySlug = $derived.by(() => {
 		const map = new Map<string, number>();
@@ -453,11 +481,8 @@
 		void loadBannerInstitutions(bannerInstQuery, false, false);
 	}
 
-	function addFromBanner(item: TransferEquivalencyItem) {
-		if (isInDraft(item)) {
-			store.showToast('This course is already in your draft list.');
-			return;
-		}
+	function tryInsertBannerCourse(item: TransferEquivalencyItem): 'added' | 'duplicate' | 'full' {
+		if (isInDraft(item)) return 'duplicate';
 		const entry: PlannedCourse = {
 			hostCourseCode: item.hostCourseCode || item.rawCourseGroup,
 			hostCourseTitle: item.hostCourseTitle,
@@ -478,12 +503,56 @@
 		} else if (draftCourses.length < MAX_COURSES) {
 			draftCourses = [...draftCourses, entry];
 		} else {
-			store.showToast(`Maximum of ${MAX_COURSES} courses per university reached.`);
-			return;
+			return 'full';
 		}
 		dirty = true;
 		saveStatus = '';
-		store.showToast('Added to your draft course list.');
+		return 'added';
+	}
+
+	function addFromBanner(item: TransferEquivalencyItem) {
+		const outcome = tryInsertBannerCourse(item);
+		if (outcome === 'duplicate') {
+			store.showToast('This course is already in your draft list.');
+		} else if (outcome === 'full') {
+			store.showToast(`Maximum of ${MAX_COURSES} courses per university reached.`);
+		} else {
+			store.showToast('Added to your draft course list.');
+			void saveCurrentPlan(true);
+		}
+	}
+
+	function openPartnerFromReverse(slug: string, prefillCourses?: TransferEquivalencyItem[]) {
+		activeMode = 'partner';
+		selectUniversity(slug);
+		if (!prefillCourses || prefillCourses.length === 0) return;
+
+		let addedCount = 0;
+		let hitLimit = false;
+		for (const item of prefillCourses) {
+			const outcome = tryInsertBannerCourse(item);
+			if (outcome === 'added') addedCount += 1;
+			else if (outcome === 'full') {
+				hitLimit = true;
+				break;
+			}
+		}
+
+		if (addedCount > 0 && hitLimit) {
+			store.showToast(
+				`Added ${addedCount} matched course${addedCount === 1 ? '' : 's'} (maximum of ${MAX_COURSES} reached).`
+			);
+			void saveCurrentPlan(true);
+		} else if (addedCount > 0) {
+			store.showToast(
+				`Added ${addedCount} matched course${addedCount === 1 ? '' : 's'} to your draft list.`
+			);
+			void saveCurrentPlan(true);
+		} else if (hitLimit) {
+			store.showToast(`Maximum of ${MAX_COURSES} courses per university reached.`);
+		} else {
+			store.showToast('All matched courses are already in your draft list.');
+		}
 	}
 
 	function addManualSlot() {
@@ -496,10 +565,48 @@
 	}
 
 	function removeSlot(index: number) {
+		const target = draftCourses[index];
+		const hadContent = Boolean(
+			target &&
+				(target.hostCourseCode.trim() !== '' ||
+					target.hostCourseTitle.trim() !== '' ||
+					target.aucEquivalent.trim() !== '')
+		);
 		const next = draftCourses.filter((_, i) => i !== index);
 		draftCourses = padToFive(next);
 		dirty = true;
 		saveStatus = '';
+		if (hadContent) {
+			void saveCurrentPlan(true);
+		}
+	}
+
+	async function handleUndo() {
+		if (!selectedSlug || undoCount === 0 || coursePlans.saving || coursePlans.historyBusy) return;
+		const res = await coursePlans.undoPlan(selectedSlug);
+		if (res.ok && res.plan) {
+			studyTerm = res.plan.studyTerm || 'Fall 2027';
+			draftCourses = padToFive(res.plan.courses);
+			dirty = false;
+			saveStatus = 'Undid last change.';
+			store.showToast('Undid last course list change.');
+		} else if (!res.ok) {
+			store.showToast(res.error ?? 'Nothing to undo.');
+		}
+	}
+
+	async function handleRedo() {
+		if (!selectedSlug || redoCount === 0 || coursePlans.saving || coursePlans.historyBusy) return;
+		const res = await coursePlans.redoPlan(selectedSlug);
+		if (res.ok && res.plan) {
+			studyTerm = res.plan.studyTerm || 'Fall 2027';
+			draftCourses = padToFive(res.plan.courses);
+			dirty = false;
+			saveStatus = 'Redid change.';
+			store.showToast('Redid course list change.');
+		} else if (!res.ok) {
+			store.showToast(res.error ?? 'Nothing to redo.');
+		}
 	}
 
 	function markDirty() {
@@ -664,6 +771,49 @@
 		must be secured through your academic advisor and the Registrar&apos;s Transfer Credit Unit.
 	</div>
 
+	<!-- MODE SWITCHER -->
+	<div
+		role="tablist"
+		aria-label="Course planner mode"
+		class="inline-flex flex-wrap items-center gap-1 rounded-2xl border border-[#c6c6cd]/50 bg-white p-1.5 shadow-sm"
+	>
+		<button
+			type="button"
+			role="tab"
+			aria-selected={activeMode === 'partner'}
+			onclick={() => (activeMode = 'partner')}
+			class="rounded-xl px-4 py-2 text-xs font-semibold transition-colors cursor-pointer {activeMode ===
+			'partner'
+				? 'bg-[#131b2e] text-white'
+				: 'text-[#515f74] hover:bg-[#eff4ff] hover:text-[#0b1c30]'}"
+		>
+			Browse by Partner University
+		</button>
+		<button
+			type="button"
+			role="tab"
+			aria-selected={activeMode === 'reverse'}
+			onclick={() => (activeMode = 'reverse')}
+			class="rounded-xl px-4 py-2 text-xs font-semibold transition-colors cursor-pointer {activeMode ===
+			'reverse'
+				? 'bg-[#131b2e] text-white'
+				: 'text-[#515f74] hover:bg-[#eff4ff] hover:text-[#0b1c30]'}"
+		>
+			Find Partners by AUC Courses
+		</button>
+	</div>
+
+	<div class:hidden={activeMode !== 'reverse'}>
+		<ReverseCourseFinder
+			partners={allPartnersSorted}
+			savedSlugs={discovery.savedSlugs}
+			{prefSlugs}
+			eligibilityProfile={store.eligibilityProfile}
+			onOpenPartner={openPartnerFromReverse}
+		/>
+	</div>
+
+	<div class:hidden={activeMode !== 'partner'} class="space-y-6">
 	<!-- UNIVERSITY SELECTOR -->
 	<section class="rounded-2xl border border-[#c6c6cd]/50 bg-white p-5 shadow-sm space-y-4">
 		<div class="flex flex-wrap items-end justify-between gap-3">
@@ -1220,14 +1370,36 @@
 					<Icon name="plus" class="w-3.5 h-3.5" /> Add course slot
 				</button>
 
-				<button
-					type="button"
-					onclick={() => saveCurrentPlan(false)}
-					disabled={!selectedSlug || coursePlans.saving}
-					class="h-9 px-4 rounded-xl bg-[#0b1c30] hover:bg-[#233853] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
-				>
-					{coursePlans.saving ? 'Saving…' : dirty ? 'Save draft list *' : 'Save draft list'}
-				</button>
+				<div class="flex items-center gap-1.5 flex-wrap">
+					<button
+						type="button"
+						onclick={handleUndo}
+						disabled={!selectedSlug || undoCount === 0 || coursePlans.saving || coursePlans.historyBusy}
+						title="Undo last saved change (C++ Stack)"
+						class="h-9 px-2.5 rounded-xl border border-[#c6c6cd]/60 bg-white hover:bg-[#eff4ff] text-xs font-semibold text-[#0b1c30] inline-flex items-center gap-1 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+					>
+						<Icon name="undo" class="w-3.5 h-3.5" />
+						Undo{#if undoCount > 0} <span class="font-mono-num">({undoCount})</span>{/if}
+					</button>
+					<button
+						type="button"
+						onclick={handleRedo}
+						disabled={!selectedSlug || redoCount === 0 || coursePlans.saving || coursePlans.historyBusy}
+						title="Redo undone change (C++ Stack)"
+						class="h-9 px-2.5 rounded-xl border border-[#c6c6cd]/60 bg-white hover:bg-[#eff4ff] text-xs font-semibold text-[#0b1c30] inline-flex items-center gap-1 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+					>
+						<Icon name="redo" class="w-3.5 h-3.5" />
+						Redo{#if redoCount > 0} <span class="font-mono-num">({redoCount})</span>{/if}
+					</button>
+					<button
+						type="button"
+						onclick={() => saveCurrentPlan(false)}
+						disabled={!selectedSlug || coursePlans.saving || coursePlans.historyBusy}
+						class="h-9 px-4 rounded-xl bg-[#0b1c30] hover:bg-[#233853] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+					>
+						{coursePlans.saving ? 'Saving…' : dirty ? 'Save draft list *' : 'Save draft list'}
+					</button>
+				</div>
 			</div>
 
 			{#if saveStatus}
@@ -1289,5 +1461,6 @@
 				</p>
 			</div>
 		</section>
+	</div>
 	</div>
 </section>

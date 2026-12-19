@@ -102,6 +102,17 @@ struct AdminPartnerStats
     int knownMinGpaCount = 0;
 };
 
+// Aggregate partner demand and seat competitiveness signals (zero student PII).
+struct AdminPartnerDemand
+{
+    std::string slug;
+    int seats = 2;
+    bool seatsAssumed = true;
+    int firstChoiceDemand = 0;
+    int totalDemand = 0;
+    std::string competition; // "high" | "moderate" | "open"
+};
+
 // Joined view of a student application, profile eligibility intake, docs, letters, and admin annotations.
 struct AdminApplicationRow
 {
@@ -214,6 +225,25 @@ struct AdminOverviewStats
     int totalConfiguredSeats = 0;
     int customQuotaCount = 0;
     int hkMaxFeasible = 0;
+    int finalizedCount = 0;
+};
+
+struct AdminFinalizedPlacement
+{
+    std::string cycle;
+    std::string studentEmail;
+    std::string studentName;
+    std::string studentAucId;
+    std::string studentMajor;
+    double studentGpa = 0.0;
+    std::string universitySlug;
+    std::string universityName;
+    std::string seatLabel;
+    int prefRank = 0;
+    std::string rankLabel;
+    double score = 0.0;
+    std::string finalizedBy;
+    std::string finalizedAt;
 };
 
 struct AdminPlacementRow
@@ -229,6 +259,9 @@ struct AdminPlacementRow
     int prefRank = 0; // 1, 2, 3, or 0 for unranked fallback
     std::string rankLabel;
     double score = 0.0;
+    bool finalized = false;
+    std::string finalizedBy;
+    std::string finalizedAt;
 };
 
 struct AdminUnplacedRow
@@ -253,6 +286,7 @@ struct AdminUniversityFillRow
     bool seatsAssumed = true;
     int filledSeats = 0;
     int leftSeats = 0;
+    int finalizedSeats = 0;
     int demandCount = 0;
     double demandRatio = 0.0;
     bool hasCutoff = false;
@@ -332,6 +366,7 @@ struct AdminSimulationResult
     int eligibleCount = 0;
     int unplacedCount = 0;
     int hkMax = 0;
+    int finalizedCount = 0;
     int firstChoiceCount = 0;
     int secondChoiceCount = 0;
     int thirdChoiceCount = 0;

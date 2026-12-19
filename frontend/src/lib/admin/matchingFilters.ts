@@ -16,6 +16,7 @@ export interface PlacementFilterState {
 	major: string;
 	minGpa: number;
 	sort: PlacementSortKey;
+	lockFilter?: 'all' | 'finalized' | 'simulated';
 }
 
 export interface GroupedPartnerPlacements {
@@ -26,6 +27,7 @@ export interface GroupedPartnerPlacements {
 	totalSeats: number;
 	seatsAssumed: boolean;
 	totalPlacedAtPartner: number;
+	finalizedCount: number;
 	openSeats: number;
 	cutoffScore: number | null;
 	demandCount: number;
@@ -83,6 +85,8 @@ export function filterAndSortPlacements(
 	const q = norm(f.search);
 	const rows = placements.filter((p) => {
 		if (f.prefRank !== 'all' && String(p.prefRank) !== f.prefRank) return false;
+		if (f.lockFilter === 'finalized' && !p.finalized) return false;
+		if (f.lockFilter === 'simulated' && p.finalized) return false;
 		if (f.partnerSlug !== 'all' && f.partnerSlug && p.universitySlug !== f.partnerSlug) {
 			return false;
 		}
@@ -149,6 +153,7 @@ export function groupPlacementsByPartner(
 		const allAtPartner = allBySlug.get(slug) ?? placements;
 
 		const totalPlacedAtPartner = allAtPartner.length;
+		const finalizedCount = allAtPartner.reduce((acc, p) => acc + (p.finalized ? 1 : 0), 0);
 		const totalSeats = fill?.totalSeats ?? partner?.seats ?? totalPlacedAtPartner;
 		const openSeats = fill?.leftSeats ?? Math.max(0, totalSeats - totalPlacedAtPartner);
 
@@ -165,6 +170,7 @@ export function groupPlacementsByPartner(
 			totalSeats,
 			seatsAssumed: fill?.seatsAssumed ?? partner?.seatsAssumed ?? true,
 			totalPlacedAtPartner,
+			finalizedCount,
 			openSeats,
 			cutoffScore,
 			demandCount: fill?.demandCount ?? partner?.totalDemand ?? totalPlacedAtPartner,

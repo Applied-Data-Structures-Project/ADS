@@ -8,6 +8,7 @@
 //   POST   /api/notifications              push one notification to the queue
 //   POST   /api/notifications/read-oldest  mark the front (oldest unread) notification read
 //   POST   /api/notifications/read-all     mark all unread notifications read
+//   GET    /api/demand                     aggregate partner demand & seat competitiveness (no PII)
 
 #include "app_context.hpp"
 #include "services/recommender_service.hpp"
@@ -194,5 +195,30 @@ void registerDiscoveryRoutes(App& app, AppContext& ctx) {
             return jsonError(500, error);
         }
         return crow::response(200, notificationsResponse(ctx.discovery, email));
+    });
+
+    // GET /api/demand  (aggregate partner demand & seat competitiveness; zero student PII)
+    CROW_ROUTE(app, "/api/demand").methods("GET"_method)
+    ([&ctx](const crow::request& req) {
+        string email = currentUser(req);
+        if (email.empty()) return jsonError(401, "Sign in with your AUC account.");
+
+        lock_guard<mutex> guard(ctx.lock);
+        Vector<AdminPartnerDemand> demand = ctx.admin.listPartnerDemand();
+
+        crow::json::wvalue body;
+        body["count"] = demand.size();
+        body["items"] = crow::json::wvalue::list();
+        for (int i = 0; i < demand.size(); i++) {
+            crow::json::wvalue item;
+            item["slug"] = demand[i].slug;
+            item["seats"] = demand[i].seats;
+            item["seatsAssumed"] = demand[i].seatsAssumed;
+            item["firstChoiceDemand"] = demand[i].firstChoiceDemand;
+            item["totalDemand"] = demand[i].totalDemand;
+            item["competition"] = demand[i].competition;
+            body["items"][i] = std::move(item);
+        }
+        return crow::response(200, body);
     });
 }

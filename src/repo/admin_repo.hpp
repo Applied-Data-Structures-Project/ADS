@@ -45,6 +45,12 @@ public:
     bool updateRunStatus(int runId, const std::string &status);
     bool deleteSavedRun(int runId);
 
+    // Finalized (locked) placements per academic cycle (`admin_finalized_placements`)
+    Vector<AdminFinalizedPlacement> loadFinalizedPlacements();
+    bool upsertFinalizedPlacement(const AdminFinalizedPlacement &rec);
+    bool deleteFinalizedPlacement(const std::string &cycle, const std::string &studentEmail);
+    int deleteFinalizedPlacementsForCycle(const std::string &cycle);
+
     // Transactional demo cohort seeding & isolation cleanup (`is_demo = 1`)
     bool seedDemoBatch(const Vector<StudentRecord> &students,
                        const Vector<Application> &applications,

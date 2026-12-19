@@ -293,6 +293,81 @@ void AdminService::loadAll()
         reviews.insert(revList[i].studentEmail, revList[i]);
 
     savedRuns = adminRepo.loadSavedRuns();
+    finalizedPlacements = adminRepo.loadFinalizedPlacements();
+}
+
+const AdminFinalizedPlacement *AdminService::findFinalized(const string &cycle,
+                                                           const string &email) const
+{
+    string targetEmail = toLower(email);
+    for (int i = 0; i < finalizedPlacements.size(); ++i)
+    {
+        if (finalizedPlacements[i].cycle == cycle &&
+            toLower(finalizedPlacements[i].studentEmail) == targetEmail)
+            return &finalizedPlacements[i];
+    }
+    return nullptr;
+}
+
+int AdminService::countFinalizedAtPartner(const string &cycle,
+                                          const string &slug,
+                                          const string &excludeEmail) const
+{
+    string excluded = toLower(excludeEmail);
+    int count = 0;
+    for (int i = 0; i < finalizedPlacements.size(); ++i)
+    {
+        if (finalizedPlacements[i].cycle == cycle &&
+            finalizedPlacements[i].universitySlug == slug &&
+            (excluded.empty() || toLower(finalizedPlacements[i].studentEmail) != excluded))
+            count++;
+    }
+    return count;
+}
+
+int AdminService::maxFinalizedAtPartnerAcrossCycles(const string &slug) const
+{
+    HashMap<string, int> byCycle(8);
+    int maxCount = 0;
+    for (int i = 0; i < finalizedPlacements.size(); ++i)
+    {
+        if (finalizedPlacements[i].universitySlug != slug)
+            continue;
+        int next = byCycle.search(finalizedPlacements[i].cycle)
+                       ? byCycle.at(finalizedPlacements[i].cycle) + 1
+                       : 1;
+        byCycle.insert(finalizedPlacements[i].cycle, next);
+        if (next > maxCount)
+            maxCount = next;
+    }
+    return maxCount;
+}
+
+bool AdminService::hasAnyFinalizedPlacement(const string &email,
+                                            string &cycleOut,
+                                            string &uniNameOut) const
+{
+    string targetEmail = toLower(email);
+    for (int i = 0; i < finalizedPlacements.size(); ++i)
+    {
+        if (toLower(finalizedPlacements[i].studentEmail) == targetEmail)
+        {
+            cycleOut = finalizedPlacements[i].cycle;
+            uniNameOut = finalizedPlacements[i].universityName;
+            return true;
+        }
+    }
+    return false;
+}
+
+int AdminService::effectivePartnerSeats(const string &slug, int defaultSeats) const
+{
+    if (seatOverrides.search(slug))
+        return seatOverrides.at(slug);
+    const int *idx = partnerIndexBySlug.get(slug);
+    if (idx != nullptr && partners[*idx].seatQuotaSeeded >= 0)
+        return partners[*idx].seatQuotaSeeded;
+    return defaultSeats;
 }
 
 Vector<AdminApplicationRow> AdminService::buildAllApplicationRows() const
@@ -606,7 +681,12 @@ AdminOverviewStats AdminService::getOverviewStats(const string &cycle) const
         }
     }
 
-    // Fast Hopcroft-Karp upper bound check on active cohort
+    // Fast Hopcroft-Karp upper bound check on active cohort (respecting finalized locks)
+    for (int i = 0; i < finalizedPlacements.size(); ++i)
+    {
+        if (finalizedPlacements[i].cycle == cycle)
+            stats.finalizedCount++;
+    }
     Vector<int> sourceIdx;
     Vector<AdminStudent> adminStudents = buildAdminStudents(rows, extractTermFromCycle(cycle), sourceIdx);
     if (adminStudents.size() > 0 && partners.size() > 0)
@@ -619,6 +699,11 @@ AdminOverviewStats AdminService::getOverviewStats(const string &cycle) const
         defaultW.statement = 0.35;
         defaultW.fairness = 0.20;
         AdminAllocator alloc(adminStudents, adminUnis, seatCounts, true, defaultW, DEFAULT_SEATS_PER_UNIVERSITY);
+        for (int s = 0; s < adminStudents.size(); ++s)
+        {
+            if (const AdminFinalizedPlacement *fp = findFinalized(cycle, rows[sourceIdx[s]].studentEmail))
+                alloc.lockPlacement(s, fp->universitySlug, fp->score, fp->seatLabel);
+        }
         AdminMatchResult hk = alloc.runMostPlaced();
         if (hk.valid)
         {
@@ -755,6 +840,37 @@ bool AdminService::getPartnerDetail(const string &slug, AdminPartnerDetail &out)
     return true;
 }
 
+Vector<AdminPartnerDemand> AdminService::listPartnerDemand() const
+{
+    Vector<AdminApplicationRow> rows = buildAllApplicationRows();
+    HashMap<string, int> firstChoice;
+    HashMap<string, int> totalDemand;
+    computeDemandMaps(rows, firstChoice, totalDemand);
+
+    Vector<AdminPartnerDemand> out;
+    out.reserve(partners.size());
+    for (int i = 0; i < partners.size(); ++i)
+    {
+        const AdminPartnerDetail &p = partners[i];
+        AdminPartnerDemand d;
+        d.slug = p.slug;
+        d.seats = effectivePartnerSeats(p.slug, DEFAULT_SEATS_PER_UNIVERSITY);
+        d.seatsAssumed = (!seatOverrides.search(p.slug) && p.seatQuotaSeeded < 0 && p.seatsAssumed);
+        d.firstChoiceDemand = firstChoice.search(p.slug) ? firstChoice.at(p.slug) : 0;
+        d.totalDemand = totalDemand.search(p.slug) ? totalDemand.at(p.slug) : 0;
+
+        if (d.seats <= 0 || d.firstChoiceDemand > d.seats || (d.totalDemand >= d.seats * 3 && d.totalDemand > 0))
+            d.competition = "high";
+        else if (d.firstChoiceDemand == d.seats || d.totalDemand > d.seats)
+            d.competition = "moderate";
+        else
+            d.competition = "open";
+
+        out.push_back(d);
+    }
+    return out;
+}
+
 bool AdminService::setPartnerSeats(const string &slug,
                                    int seats,
                                    const string &now,
@@ -769,6 +885,13 @@ bool AdminService::setPartnerSeats(const string &slug,
     if (seats < 0 || seats > 100)
     {
         error = "Seat quota must be between 0 and 100.";
+        return false;
+    }
+    int maxLocked = maxFinalizedAtPartnerAcrossCycles(slug);
+    if (seats < maxLocked)
+    {
+        error = "Cannot set seat quota below the " + std::to_string(maxLocked) +
+                " finalized placement(s) at this partner. Undo a finalized placement first.";
         return false;
     }
     if (!adminRepo.saveSeatOverride(slug, seats, now))
@@ -864,6 +987,17 @@ bool AdminService::updateApplicationReview(const string &email,
     {
         error = "Invalid application status.";
         return false;
+    }
+    if (nextStatus == "Draft" || nextStatus == "Ineligible")
+    {
+        string lockedCycle;
+        string lockedUni;
+        if (hasAnyFinalizedPlacement(current.studentEmail, lockedCycle, lockedUni))
+        {
+            error = "Cannot mark student " + nextStatus + " while their placement at " +
+                    lockedUni + " (" + lockedCycle + ") is finalized. Undo their finalized placement first.";
+            return false;
+        }
     }
 
     int nextStanding = update.hasGoodStanding ? update.goodStanding : current.goodStanding;
@@ -1066,6 +1200,14 @@ AdminSimulationResult AdminService::simulate(const AdminSimulationRequest &reque
         return res;
     }
 
+    // Apply cycle-scoped finalized placements so both those students (Set 1) and their
+    // claimed seats (Set 2) are removed from the active matching pool.
+    for (int s = 0; s < adminStudents.size(); ++s)
+    {
+        if (const AdminFinalizedPlacement *fp = findFinalized(request.cycle, allRows[sourceIdx[s]].studentEmail))
+            allocator.lockPlacement(s, fp->universitySlug, fp->score, fp->seatLabel);
+    }
+
     auto tStart = std::chrono::steady_clock::now();
 
     // Compute Hopcroft-Karp upper bound for comparison KPI
@@ -1187,6 +1329,17 @@ AdminSimulationResult AdminService::simulate(const AdminSimulationRequest &reque
             pr.universityName = sec.name;
             pr.seatLabel = ps.seatLabel;
             pr.score = ps.score;
+            pr.finalized = ps.locked;
+            if (ps.locked)
+            {
+                res.finalizedCount++;
+                fillRow.finalizedSeats++;
+                if (const AdminFinalizedPlacement *fp = findFinalized(request.cycle, src.studentEmail))
+                {
+                    pr.finalizedBy = fp->finalizedBy;
+                    pr.finalizedAt = fp->finalizedAt;
+                }
+            }
 
             int prefRank = 0;
             for (int rIdx = 0; rIdx < 3; ++rIdx)
@@ -1592,6 +1745,148 @@ bool AdminService::diffRuns(int runIdA, int runIdB, AdminRunDiff &out, string &e
     return out.hasBaseline;
 }
 
+Vector<AdminFinalizedPlacement> AdminService::listFinalizedPlacements(const string &cycle) const
+{
+    Vector<AdminApplicationRow> rows = buildAllApplicationRows();
+    HashMap<string, AdminApplicationRow> rowByEmail(rows.size() * 2 + 16);
+    for (int i = 0; i < rows.size(); ++i)
+        rowByEmail.insert(toLower(rows[i].studentEmail), rows[i]);
+
+    Vector<AdminFinalizedPlacement> out;
+    for (int i = 0; i < finalizedPlacements.size(); ++i)
+    {
+        if (finalizedPlacements[i].cycle != cycle)
+            continue;
+        AdminFinalizedPlacement item = finalizedPlacements[i];
+        if (const AdminApplicationRow *src = rowByEmail.get(toLower(item.studentEmail)))
+        {
+            item.studentName = src->fullName;
+            item.studentAucId = src->aucId;
+            item.studentMajor = src->major;
+            item.studentGpa = src->gpa;
+        }
+        out.push_back(item);
+    }
+    return out;
+}
+
+bool AdminService::finalizePlacement(const string &cycle,
+                                     const string &studentEmail,
+                                     const string &universitySlug,
+                                     const string &seatLabel,
+                                     int prefRank,
+                                     double score,
+                                     const string &finalizedBy,
+                                     const string &now,
+                                     AdminFinalizedPlacement &out,
+                                     string &error)
+{
+    if (cycle.empty())
+    {
+        error = "Academic cycle is required.";
+        return false;
+    }
+
+    AdminApplicationRow app;
+    if (!getApplicationDetail(studentEmail, app))
+    {
+        error = "Application not found.";
+        return false;
+    }
+    if (app.status == "Draft" || app.status == "Ineligible")
+    {
+        error = "Cannot finalize a placement for a " + app.status + " application.";
+        return false;
+    }
+
+    const int *partnerIdx = partnerIndexBySlug.get(universitySlug);
+    if (partnerIdx == nullptr)
+    {
+        error = "Partner university not found.";
+        return false;
+    }
+
+    int effectiveSeats = effectivePartnerSeats(universitySlug, DEFAULT_SEATS_PER_UNIVERSITY);
+    int otherLocked = countFinalizedAtPartner(cycle, universitySlug, app.studentEmail);
+    if (otherLocked >= effectiveSeats)
+    {
+        error = "All " + std::to_string(effectiveSeats) + " seat(s) at " +
+                partners[*partnerIdx].officialName + " are already finalized for " + cycle + ".";
+        return false;
+    }
+
+    int resolvedRank = prefRank;
+    if (resolvedRank < 0 || resolvedRank > 3)
+    {
+        resolvedRank = 0;
+        for (int rIdx = 0; rIdx < 3; ++rIdx)
+        {
+            if (app.prefSlugs[rIdx] == universitySlug)
+            {
+                resolvedRank = rIdx + 1;
+                break;
+            }
+        }
+    }
+
+    AdminFinalizedPlacement rec;
+    rec.cycle = cycle;
+    rec.studentEmail = app.studentEmail;
+    rec.studentName = app.fullName;
+    rec.studentAucId = app.aucId;
+    rec.studentMajor = app.major;
+    rec.studentGpa = app.gpa;
+    rec.universitySlug = partners[*partnerIdx].slug;
+    rec.universityName = partners[*partnerIdx].officialName;
+    rec.seatLabel = seatLabel;
+    rec.prefRank = resolvedRank;
+    rec.rankLabel = (resolvedRank == 1)   ? "#1 Choice"
+                    : (resolvedRank == 2) ? "#2 Choice"
+                    : (resolvedRank == 3) ? "#3 Choice"
+                                          : "Unranked Eligible";
+    rec.score = score < 0.0 ? 0.0 : score;
+    rec.finalizedBy = finalizedBy.empty() ? "IPSO Coordinator" : finalizedBy;
+    rec.finalizedAt = now;
+
+    if (!adminRepo.upsertFinalizedPlacement(rec))
+    {
+        error = "Could not persist finalized placement.";
+        return false;
+    }
+
+    finalizedPlacements = adminRepo.loadFinalizedPlacements();
+    out = rec;
+    return true;
+}
+
+bool AdminService::unfinalizePlacement(const string &cycle,
+                                       const string &studentEmail,
+                                       string &error)
+{
+    const AdminFinalizedPlacement *existing = findFinalized(cycle, studentEmail);
+    if (existing == nullptr)
+    {
+        error = "Finalized placement not found.";
+        return false;
+    }
+
+    if (!adminRepo.deleteFinalizedPlacement(existing->cycle, existing->studentEmail))
+    {
+        error = "Could not remove finalized placement.";
+        return false;
+    }
+
+    finalizedPlacements = adminRepo.loadFinalizedPlacements();
+    return true;
+}
+
+int AdminService::clearFinalizedPlacements(const string &cycle)
+{
+    int removed = adminRepo.deleteFinalizedPlacementsForCycle(cycle);
+    finalizedPlacements = adminRepo.loadFinalizedPlacements();
+    return removed;
+}
+
 bool AdminService::seedDemoCohort(const string &now, int &seededCountOut, string &error)
 {
     seededCountOut = 0;
@@ -1969,6 +2264,7 @@ bool AdminService::clearDemoCohort(int &removedCountOut, string &error)
     reviews = HashMap<string, AdminReviewRecord>(revList.size() * 2 + 16);
     for (int i = 0; i < revList.size(); ++i)
         reviews.insert(revList[i].studentEmail, revList[i]);
+    finalizedPlacements = adminRepo.loadFinalizedPlacements();
 
     removedCountOut = removed;
     return true;

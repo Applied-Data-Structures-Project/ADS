@@ -8,6 +8,11 @@
 	import Icon from '#lib/components/student/Icon.svelte';
 	import CompareTray from '#lib/components/student/CompareTray.svelte';
 	import {
+		competitionBadgeClass,
+		competitionLabel,
+		formatDemandSummary
+	} from '#lib/explore/demand.ts';
+	import {
 		eligibilityBadgeClass,
 		type UniversityEligibilityStatus
 	} from '#lib/explore/eligibility.ts';
@@ -44,6 +49,7 @@
 	onMount(() => {
 		void discovery.loadSortedSaved(sortBy);
 		void discovery.loadRecommendations(3);
+		if (!discovery.demandLoaded) void discovery.loadDemand();
 	});
 
 	const loading = $derived(discovery.savedLoading && !discovery.savedFromServer);
@@ -207,6 +213,7 @@
 				{@const days = daysLeft(item.deadline)}
 				{@const rank = prefRank(item.slug)}
 				{@const withinBudget = budget > 0 && item.withinBudget}
+				{@const demand = discovery.demandOf(item.slug)}
 				<article
 					class="flex flex-col rounded-2xl border border-[#c6c6cd]/50 bg-white p-5 shadow-sm hover:border-[#a4b3d0] transition-colors"
 				>
@@ -248,7 +255,19 @@
 						<span class="rounded-lg bg-[#f2f3f7] px-2.5 py-1 text-[11px] text-[#515f74]">
 							{item.region}
 						</span>
+						{#if demand}
+							<span
+								class="rounded-lg px-2.5 py-1 text-[11px] font-semibold {competitionBadgeClass(demand.competition)}"
+							>
+								{competitionLabel(demand.competition)}
+							</span>
+						{/if}
 					</div>
+					{#if demand}
+						<p class="mt-1.5 text-[11px] text-ink-secondary font-data">
+							{formatDemandSummary(demand)}
+						</p>
+					{/if}
 					{#if item.status === 'ineligible'}
 						<p class="mt-1.5 text-[11px] font-medium text-[#ba1a1a]">{item.reason}</p>
 					{/if}

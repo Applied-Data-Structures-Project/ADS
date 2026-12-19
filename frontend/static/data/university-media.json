@@ -1,0 +1,930 @@
+{
+	"version": 1,
+	"universities": {
+		"aarhus-university": {
+			"campusImage": "/media/universities/campuses/aarhus-university.webp",
+			"campusAlt": "Aarhus University main building seen from University Park",
+			"logo": "/media/universities/logos/aarhus-university.svg",
+			"credit": "Wikimedia Commons"
+		},
+		"akita-international-university": {
+			"campusImage": "/media/universities/campuses/akita-international-university.webp",
+			"campusAlt": "Akita International University campus",
+			"logo": "/media/universities/logos/akita-international-university.svg",
+			"credit": "Wikipedia"
+		},
+		"al-akhawayn-university": {
+			"campusImage": "/media/universities/campuses/al-akhawayn-university.webp",
+			"campusAlt": "Al Akhawayn University campus",
+			"logo": "/media/universities/logos/al-akhawayn-university.png",
+			"credit": "Wikipedia"
+		},
+		"american-university-in-kuwait-auk": {
+			"campusImage": "/media/universities/campuses/american-university-in-kuwait-auk.webp",
+			"campusAlt": "American University in Kuwait (AUK) campus",
+			"logo": "/media/universities/logos/american-university-in-kuwait-auk.webp",
+			"credit": "Wikipedia / Official university website"
+		},
+		"amigo-consortium": {
+			"campusImage": "/media/universities/campuses/amigo-consortium.webp",
+			"campusAlt": "Amigo Consortium campus",
+			"logo": "/media/universities/logos/amigo-consortium.jpg",
+			"credit": "Official university website"
+		},
+		"atlas-university": {
+			"campusImage": "/media/universities/campuses/atlas-university.webp",
+			"campusAlt": "Atlas University campus",
+			"logo": "/media/universities/logos/atlas-university.svg",
+			"credit": "Official university website / Wikipedia"
+		},
+		"auburn-university": {
+			"campusImage": "/media/universities/campuses/auburn-university.webp",
+			"campusAlt": "Auburn University campus",
+			"logo": "/media/universities/logos/auburn-university.svg",
+			"credit": "Wikipedia"
+		},
+		"augsburg-university": {
+			"campusImage": "/media/universities/campuses/augsburg-university.webp",
+			"campusAlt": "Augsburg University campus",
+			"logo": "/media/universities/logos/augsburg-university.svg",
+			"credit": "Wikipedia"
+		},
+		"bard-college": {
+			"campusImage": "/media/universities/campuses/bard-college.webp",
+			"campusAlt": "Bard College campus",
+			"logo": "/media/universities/logos/bard-college.svg",
+			"credit": "Wikipedia"
+		},
+		"bocconi-university": {
+			"campusImage": "/media/universities/campuses/bocconi-university.webp",
+			"campusAlt": "Bocconi University campus",
+			"logo": "/media/universities/logos/bocconi-university.png",
+			"credit": "Wikipedia"
+		},
+		"bogazici-university": {
+			"campusImage": "/media/universities/campuses/bogazici-university.webp",
+			"campusAlt": "Boğaziçi University campus",
+			"logo": "/media/universities/logos/bogazici-university.svg",
+			"credit": "Wikipedia"
+		},
+		"boston-college": {
+			"campusImage": "/media/universities/campuses/boston-college.webp",
+			"campusAlt": "Boston College campus",
+			"logo": "/media/universities/logos/boston-college.svg",
+			"credit": "Wikipedia"
+		},
+		"brandeis-university": {
+			"campusImage": "/media/universities/campuses/brandeis-university.webp",
+			"campusAlt": "Brandeis University campus",
+			"logo": "/media/universities/logos/brandeis-university.svg",
+			"credit": "Wikipedia"
+		},
+		"california-state-university-san-bernardino-csusb": {
+			"campusImage": "/media/universities/campuses/california-state-university-san-bernardino-csusb.webp",
+			"campusAlt": "California State University, San Bernardino (CSUSB) campus",
+			"logo": "/media/universities/logos/california-state-university-san-bernardino-csusb.svg",
+			"credit": "Wikipedia"
+		},
+		"catholic-university-of-sacred-heart-universita-cattolica-del-sacro-cuore": {
+			"campusImage": "/media/universities/campuses/catholic-university-of-sacred-heart-universita-cattolica-del-sacro-cuore.webp",
+			"campusAlt": "Catholic University of Sacred Heart (Università Cattolica del Sacro Cuore) campus",
+			"logo": "/media/universities/logos/catholic-university-of-sacred-heart-universita-cattolica-del-sacro-cuore.svg",
+			"credit": "Wikipedia"
+		},
+		"central-european-university": {
+			"campusImage": "/media/universities/campuses/central-european-university.webp",
+			"campusAlt": "Central European University campus",
+			"logo": "/media/universities/logos/central-european-university.svg",
+			"credit": "Wikipedia"
+		},
+		"cetys-universidad": {
+			"campusImage": "/media/universities/campuses/cetys-universidad.webp",
+			"campusAlt": "CETYS Universidad campus",
+			"logo": "/media/universities/logos/cetys-universidad.jpg",
+			"credit": "Wikipedia"
+		},
+		"charles-university-univerzita-karlova": {
+			"campusImage": "/media/universities/campuses/charles-university-univerzita-karlova.webp",
+			"campusAlt": "Charles University (Univerzita Karlova) campus",
+			"logo": "/media/universities/logos/charles-university-univerzita-karlova.svg",
+			"credit": "Wikipedia"
+		},
+		"chung-ang-university": {
+			"campusImage": "/media/universities/campuses/chung-ang-university.webp",
+			"campusAlt": "Chung-Ang University campus",
+			"logo": "/media/universities/logos/chung-ang-university.svg",
+			"credit": "Wikipedia"
+		},
+		"college-of-charleston": {
+			"campusImage": "/media/universities/campuses/college-of-charleston.webp",
+			"campusAlt": "College of Charleston campus",
+			"logo": "/media/universities/logos/college-of-charleston.png",
+			"credit": "Wikipedia"
+		},
+		"concordia-university": {
+			"campusImage": "/media/universities/campuses/concordia-university.webp",
+			"campusAlt": "Concordia University campus",
+			"logo": "/media/universities/logos/concordia-university.png",
+			"credit": "Wikipedia"
+		},
+		"constructor-university": {
+			"campusImage": "/media/universities/campuses/constructor-university.webp",
+			"campusAlt": "Constructor University campus",
+			"logo": "/media/universities/logos/constructor-university.svg",
+			"credit": "Wikipedia"
+		},
+		"copenhagen-business-school": {
+			"campusImage": "/media/universities/campuses/copenhagen-business-school.webp",
+			"campusAlt": "Copenhagen Business School campus",
+			"logo": "/media/universities/logos/copenhagen-business-school.svg",
+			"credit": "Wikipedia"
+		},
+		"cornell-university": {
+			"campusImage": "/media/universities/campuses/cornell-university.webp",
+			"campusAlt": "Cornell University campus",
+			"logo": "/media/universities/logos/cornell-university.svg",
+			"credit": "Wikipedia"
+		},
+		"danish-school-of-media-and-journalism-dmjx": {
+			"campusImage": "/media/universities/campuses/danish-school-of-media-and-journalism-dmjx.webp",
+			"campusAlt": "Danish School of Media & Journalism (DMJX) campus",
+			"logo": "/media/universities/logos/danish-school-of-media-and-journalism-dmjx.svg",
+			"credit": "Wikipedia"
+		},
+		"eada-business-school": {
+			"campusImage": "/media/universities/campuses/eada-business-school.webp",
+			"campusAlt": "EADA Business School campus",
+			"logo": "/media/universities/logos/eada-business-school.png",
+			"credit": "Wikipedia"
+		},
+		"east-carolina-university": {
+			"campusImage": "/media/universities/campuses/east-carolina-university.webp",
+			"campusAlt": "East Carolina University campus",
+			"logo": "/media/universities/logos/east-carolina-university.svg",
+			"credit": "Wikipedia"
+		},
+		"eberhard-karls-universitat-tubingen": {
+			"campusImage": "/media/universities/campuses/eberhard-karls-universitat-tubingen.webp",
+			"campusAlt": "Eberhard Karls Universität Tübingen campus",
+			"credit": "Wikipedia"
+		},
+		"ebs-university-for-business-and-law": {
+			"campusImage": "/media/universities/campuses/ebs-university-for-business-and-law.webp",
+			"campusAlt": "EBS University for Business and Law campus",
+			"logo": "/media/universities/logos/ebs-university-for-business-and-law.jpg",
+			"credit": "Wikipedia"
+		},
+		"ecole-de-management-de-normandie-em-normandie": {
+			"campusImage": "/media/universities/campuses/ecole-de-management-de-normandie-em-normandie.webp",
+			"campusAlt": "Ecole de Management de Normandie (EM Normandie) campus",
+			"logo": "/media/universities/logos/ecole-de-management-de-normandie-em-normandie.jpg",
+			"credit": "Official university website / Wikipedia"
+		},
+		"edhec-business-school": {
+			"campusImage": "/media/universities/campuses/edhec-business-school.webp",
+			"campusAlt": "EDHEC Business School campus",
+			"logo": "/media/universities/logos/edhec-business-school.png",
+			"credit": "Wikipedia"
+		},
+		"elon-university": {
+			"campusImage": "/media/universities/campuses/elon-university.webp",
+			"campusAlt": "Elon University campus",
+			"logo": "/media/universities/logos/elon-university.svg",
+			"credit": "Wikipedia"
+		},
+		"emlyon-business-school": {
+			"campusImage": "/media/universities/campuses/emlyon-business-school.webp",
+			"campusAlt": "Emlyon Business School campus",
+			"logo": "/media/universities/logos/emlyon-business-school.png",
+			"credit": "Wikipedia"
+		},
+		"frankfurt-school-of-finance-and-management": {
+			"campusImage": "/media/universities/campuses/frankfurt-school-of-finance-and-management.webp",
+			"campusAlt": "Frankfurt School of Finance & Management campus",
+			"logo": "/media/universities/logos/frankfurt-school-of-finance-and-management.svg",
+			"credit": "Wikipedia"
+		},
+		"freie-universitat-berlin": {
+			"campusImage": "/media/universities/campuses/freie-universitat-berlin.webp",
+			"campusAlt": "Freie Universität Berlin campus",
+			"logo": "/media/universities/logos/freie-universitat-berlin.svg",
+			"credit": "Wikipedia"
+		},
+		"fudan-university": {
+			"campusImage": "/media/universities/campuses/fudan-university.webp",
+			"campusAlt": "Fudan University campus",
+			"logo": "/media/universities/logos/fudan-university.svg",
+			"credit": "Wikipedia"
+		},
+		"heilbronn-university-of-applied-sciences-faculty-of-international-business": {
+			"campusImage": "/media/universities/campuses/heilbronn-university-of-applied-sciences-faculty-of-international-business.webp",
+			"campusAlt": "Heilbronn University of Applied Sciences, Faculty of International Business campus",
+			"logo": "/media/universities/logos/heilbronn-university-of-applied-sciences-faculty-of-international-business.png",
+			"credit": "Wikipedia"
+		},
+		"hertie-school-of-governance": {
+			"campusImage": "/media/universities/campuses/hertie-school-of-governance.webp",
+			"campusAlt": "Hertie School of Governance campus",
+			"logo": "/media/universities/logos/hertie-school-of-governance.svg",
+			"credit": "Official university website / Wikipedia"
+		},
+		"icn-business-school": {
+			"campusImage": "/media/universities/campuses/icn-business-school.webp",
+			"campusAlt": "ICN Business School campus",
+			"logo": "/media/universities/logos/icn-business-school.png",
+			"credit": "Wikipedia"
+		},
+		"ieseg-school-of-management": {
+			"campusImage": "/media/universities/campuses/ieseg-school-of-management.webp",
+			"campusAlt": "IÉSEG School of Management campus",
+			"logo": "/media/universities/logos/ieseg-school-of-management.jpg",
+			"credit": "Wikipedia"
+		},
+		"indian-institute-of-management-bangalore-iim-b": {
+			"campusImage": "/media/universities/campuses/indian-institute-of-management-bangalore-iim-b.webp",
+			"campusAlt": "Indian Institute of Management Bangalore (IIM-B) campus",
+			"logo": "/media/universities/logos/indian-institute-of-management-bangalore-iim-b.svg",
+			"credit": "Wikipedia"
+		},
+		"indian-institute-of-technology-delhi-iit-delhi": {
+			"campusImage": "/media/universities/campuses/indian-institute-of-technology-delhi-iit-delhi.webp",
+			"campusAlt": "Indian Institute of Technology-Delhi (IIT-Delhi) campus",
+			"logo": "/media/universities/logos/indian-institute-of-technology-delhi-iit-delhi.svg",
+			"credit": "Wikipedia"
+		},
+		"insper-instituto-de-ensino-e-pesquisa": {
+			"campusImage": "/media/universities/campuses/insper-instituto-de-ensino-e-pesquisa.webp",
+			"campusAlt": "Insper Instituto de Ensino e Pesquisa campus",
+			"logo": "/media/universities/logos/insper-instituto-de-ensino-e-pesquisa.jpg",
+			"credit": "Wikipedia"
+		},
+		"institut-polytechnique-de-sciences-avancees-ipsa": {
+			"campusImage": "/media/universities/campuses/institut-polytechnique-de-sciences-avancees-ipsa.webp",
+			"campusAlt": "Institut Polytechnique de Sciences Avancees (IPSA) campus",
+			"logo": "/media/universities/logos/institut-polytechnique-de-sciences-avancees-ipsa.png",
+			"credit": "Wikipedia"
+		},
+		"institute-barcelona-d-estudis-internacionals-ibei": {
+			"campusImage": "/media/universities/campuses/institute-barcelona-d-estudis-internacionals-ibei.webp",
+			"campusAlt": "Institute Barcelona d'Estudis Internacionals (IBEI) campus",
+			"logo": "/media/universities/logos/institute-barcelona-d-estudis-internacionals-ibei.png",
+			"credit": "Wikipedia"
+		},
+		"international-university-of-language-and-media-arts-milan-iulm": {
+			"campusImage": "/media/universities/campuses/international-university-of-language-and-media-arts-milan-iulm.webp",
+			"campusAlt": "International University of Language and Media Arts Milan (IULM) campus",
+			"logo": "/media/universities/logos/international-university-of-language-and-media-arts-milan-iulm.jpg",
+			"credit": "Wikipedia"
+		},
+		"iowa-state-university": {
+			"campusImage": "/media/universities/campuses/iowa-state-university.webp",
+			"campusAlt": "Iowa State University campus",
+			"logo": "/media/universities/logos/iowa-state-university.svg",
+			"credit": "Wikipedia"
+		},
+		"jagiellonian-university": {
+			"campusImage": "/media/universities/campuses/jagiellonian-university.webp",
+			"campusAlt": "Jagiellonian University campus",
+			"logo": "/media/universities/logos/jagiellonian-university.svg",
+			"credit": "Wikipedia"
+		},
+		"james-madison-university": {
+			"campusImage": "/media/universities/campuses/james-madison-university.webp",
+			"campusAlt": "James Madison University campus",
+			"logo": "/media/universities/logos/james-madison-university.svg",
+			"credit": "Wikipedia"
+		},
+		"jinan-university": {
+			"campusImage": "/media/universities/campuses/jinan-university.webp",
+			"campusAlt": "Jinan University campus",
+			"logo": "/media/universities/logos/jinan-university.svg",
+			"credit": "Wikipedia"
+		},
+		"john-cabot-university": {
+			"campusImage": "/media/universities/campuses/john-cabot-university.webp",
+			"campusAlt": "John Cabot University campus",
+			"logo": "/media/universities/logos/john-cabot-university.png",
+			"credit": "Wikipedia"
+		},
+		"karadeniz-technical-university": {
+			"campusImage": "/media/universities/campuses/karadeniz-technical-university.webp",
+			"campusAlt": "Karadeniz Technical University campus",
+			"logo": "/media/universities/logos/karadeniz-technical-university.svg",
+			"credit": "Wikipedia"
+		},
+		"kdi-school-of-public-policy-and-management": {
+			"campusImage": "/media/universities/campuses/kdi-school-of-public-policy-and-management.webp",
+			"campusAlt": "KDI School of Public Policy and Management campus",
+			"logo": "/media/universities/logos/kdi-school-of-public-policy-and-management.png",
+			"credit": "Wikipedia"
+		},
+		"kedge-business-school": {
+			"campusImage": "/media/universities/campuses/kedge-business-school.webp",
+			"campusAlt": "KEDGE Business School campus",
+			"logo": "/media/universities/logos/kedge-business-school.png",
+			"credit": "Wikipedia"
+		},
+		"kent-state-university": {
+			"campusImage": "/media/universities/campuses/kent-state-university.webp",
+			"campusAlt": "Kent State University campus",
+			"logo": "/media/universities/logos/kent-state-university.svg",
+			"credit": "Wikipedia"
+		},
+		"king-s-college-london-kcl": {
+			"campusImage": "/media/universities/campuses/king-s-college-london-kcl.webp",
+			"campusAlt": "King's College London (KCL) campus",
+			"logo": "/media/universities/logos/king-s-college-london-kcl.svg",
+			"credit": "Wikipedia"
+		},
+		"koc-university": {
+			"campusImage": "/media/universities/campuses/koc-university.webp",
+			"campusAlt": "Koç University campus",
+			"logo": "/media/universities/logos/koc-university.svg",
+			"credit": "Wikipedia"
+		},
+		"kozminski-university": {
+			"campusImage": "/media/universities/campuses/kozminski-university.webp",
+			"campusAlt": "Kozminski University campus",
+			"logo": "/media/universities/logos/kozminski-university.svg",
+			"credit": "Wikipedia / Official university website"
+		},
+		"leiden-university": {
+			"campusImage": "/media/universities/campuses/leiden-university.webp",
+			"campusAlt": "Leiden University campus",
+			"logo": "/media/universities/logos/leiden-university.svg",
+			"credit": "Wikipedia"
+		},
+		"lingnan-university": {
+			"campusImage": "/media/universities/campuses/lingnan-university.webp",
+			"campusAlt": "Lingnan University campus",
+			"logo": "/media/universities/logos/lingnan-university.svg",
+			"credit": "Wikipedia"
+		},
+		"lisbon-school-of-economics-and-management-iseg": {
+			"campusImage": "/media/universities/campuses/lisbon-school-of-economics-and-management-iseg.webp",
+			"campusAlt": "Lisbon School of Economics and Management (ISEG) campus",
+			"logo": "/media/universities/logos/lisbon-school-of-economics-and-management-iseg.svg",
+			"credit": "Wikipedia / Official university website"
+		},
+		"louvain-school-of-management-uc-louvain": {
+			"campusImage": "/media/universities/campuses/louvain-school-of-management-uc-louvain.webp",
+			"campusAlt": "Louvain School of Management (UC Louvain) campus",
+			"logo": "/media/universities/logos/louvain-school-of-management-uc-louvain.svg",
+			"credit": "Wikipedia"
+		},
+		"lund-university": {
+			"campusImage": "/media/universities/campuses/lund-university.webp",
+			"campusAlt": "Lund University campus",
+			"logo": "/media/universities/logos/lund-university.png",
+			"credit": "Wikipedia"
+		},
+		"maastricht-university-school-of-business-and-economics": {
+			"campusImage": "/media/universities/campuses/maastricht-university-school-of-business-and-economics.webp",
+			"campusAlt": "Maastricht University, School of Business and Economics campus",
+			"logo": "/media/universities/logos/maastricht-university-school-of-business-and-economics.svg",
+			"credit": "Wikipedia"
+		},
+		"marquette-university": {
+			"campusImage": "/media/universities/campuses/marquette-university.webp",
+			"campusAlt": "Marquette University campus",
+			"logo": "/media/universities/logos/marquette-university.jpg",
+			"credit": "Wikipedia"
+		},
+		"mci-management-center-innsbruck": {
+			"campusImage": "/media/universities/campuses/mci-management-center-innsbruck.webp",
+			"campusAlt": "MCI Management Center Innsbruck campus",
+			"logo": "/media/universities/logos/mci-management-center-innsbruck.svg",
+			"credit": "Wikipedia"
+		},
+		"mcmaster-university": {
+			"campusImage": "/media/universities/campuses/mcmaster-university.webp",
+			"campusAlt": "McMaster University campus",
+			"logo": "/media/universities/logos/mcmaster-university.svg",
+			"credit": "Wikipedia"
+		},
+		"mediterranean-school-of-business": {
+			"logo": "/media/universities/logos/mediterranean-school-of-business.png",
+			"credit": "Wikipedia"
+		},
+		"meiji-gakuin-university": {
+			"campusImage": "/media/universities/campuses/meiji-gakuin-university.webp",
+			"campusAlt": "Meiji Gakuin University campus",
+			"logo": "/media/universities/logos/meiji-gakuin-university.svg",
+			"credit": "Wikipedia"
+		},
+		"middle-tennessee-state-university": {
+			"campusImage": "/media/universities/campuses/middle-tennessee-state-university.webp",
+			"campusAlt": "Middle Tennessee State University campus",
+			"logo": "/media/universities/logos/middle-tennessee-state-university.svg",
+			"credit": "Wikipedia"
+		},
+		"nagoya-university-of-commerce-and-business-nucb": {
+			"campusImage": "/media/universities/campuses/nagoya-university-of-commerce-and-business-nucb.webp",
+			"campusAlt": "Nagoya University of Commerce and Business (NUCB) campus",
+			"logo": "/media/universities/logos/nagoya-university-of-commerce-and-business-nucb.png",
+			"credit": "Wikipedia"
+		},
+		"national-chengchi-university": {
+			"campusImage": "/media/universities/campuses/national-chengchi-university.webp",
+			"campusAlt": "National Chengchi University campus",
+			"logo": "/media/universities/logos/national-chengchi-university.svg",
+			"credit": "Wikipedia"
+		},
+		"new-mexico-institute-of-mining-and-technology-new-mexico-tech": {
+			"campusImage": "/media/universities/campuses/new-mexico-institute-of-mining-and-technology-new-mexico-tech.webp",
+			"campusAlt": "New Mexico Institute of Mining and Technology (New Mexico Tech) campus",
+			"logo": "/media/universities/logos/new-mexico-institute-of-mining-and-technology-new-mexico-tech.png",
+			"credit": "Wikipedia"
+		},
+		"north-carolina-state-university": {
+			"campusImage": "/media/universities/campuses/north-carolina-state-university.webp",
+			"campusAlt": "North Carolina State University campus",
+			"logo": "/media/universities/logos/north-carolina-state-university.svg",
+			"credit": "Wikipedia"
+		},
+		"northern-arizona-university": {
+			"campusImage": "/media/universities/campuses/northern-arizona-university.webp",
+			"campusAlt": "Northern Arizona University campus",
+			"logo": "/media/universities/logos/northern-arizona-university.svg",
+			"credit": "Wikipedia"
+		},
+		"northwestern-university": {
+			"campusImage": "/media/universities/campuses/northwestern-university.webp",
+			"campusAlt": "Northwestern University campus",
+			"logo": "/media/universities/logos/northwestern-university.png",
+			"credit": "Wikipedia"
+		},
+		"nova-school-of-business-and-economics-nova-sbe": {
+			"campusImage": "/media/universities/campuses/nova-school-of-business-and-economics-nova-sbe.webp",
+			"campusAlt": "Nova School of Business and Economics (Nova SBE) campus",
+			"logo": "/media/universities/logos/nova-school-of-business-and-economics-nova-sbe.png",
+			"credit": "Wikipedia"
+		},
+		"oberlin-college": {
+			"campusImage": "/media/universities/campuses/oberlin-college.webp",
+			"campusAlt": "Oberlin College campus",
+			"logo": "/media/universities/logos/oberlin-college.svg",
+			"credit": "Wikipedia"
+		},
+		"oslomet": {
+			"campusImage": "/media/universities/campuses/oslomet.webp",
+			"campusAlt": "OsloMet campus",
+			"logo": "/media/universities/logos/oslomet.png",
+			"credit": "Wikipedia"
+		},
+		"ozyegin-university": {
+			"campusImage": "/media/universities/campuses/ozyegin-university.webp",
+			"campusAlt": "Ozyegin University campus",
+			"logo": "/media/universities/logos/ozyegin-university.png",
+			"credit": "Official university website"
+		},
+		"paris-school-of-business": {
+			"campusImage": "/media/universities/campuses/paris-school-of-business.webp",
+			"campusAlt": "Paris School of Business campus",
+			"logo": "/media/universities/logos/paris-school-of-business.svg",
+			"credit": "Official university website / Wikipedia"
+		},
+		"peking-university": {
+			"campusImage": "/media/universities/campuses/peking-university.webp",
+			"campusAlt": "Peking University campus",
+			"logo": "/media/universities/logos/peking-university.svg",
+			"credit": "Wikipedia"
+		},
+		"pforzheim-university": {
+			"campusImage": "/media/universities/campuses/pforzheim-university.webp",
+			"campusAlt": "Pforzheim University campus",
+			"logo": "/media/universities/logos/pforzheim-university.jpg",
+			"credit": "Official university website / Wikipedia"
+		},
+		"philipps-universitat-marburg": {
+			"campusImage": "/media/universities/campuses/philipps-universitat-marburg.webp",
+			"campusAlt": "Philipps-Universität Marburg campus",
+			"logo": "/media/universities/logos/philipps-universitat-marburg.svg",
+			"credit": "Wikipedia"
+		},
+		"politehnica-bucuresti-university": {
+			"campusImage": "/media/universities/campuses/politehnica-bucuresti-university.webp",
+			"campusAlt": "Politehnica București University campus",
+			"logo": "/media/universities/logos/politehnica-bucuresti-university.png",
+			"credit": "Wikipedia"
+		},
+		"pompeu-fabra-university-upf": {
+			"campusImage": "/media/universities/campuses/pompeu-fabra-university-upf.webp",
+			"campusAlt": "Pompeu Fabra University (UPF) campus",
+			"logo": "/media/universities/logos/pompeu-fabra-university-upf.jpg",
+			"credit": "Wikipedia"
+		},
+		"queen-s-university-at-kingston": {
+			"campusImage": "/media/universities/campuses/queen-s-university-at-kingston.webp",
+			"campusAlt": "Queen's University at Kingston campus",
+			"logo": "/media/universities/logos/queen-s-university-at-kingston.svg",
+			"credit": "Wikipedia"
+		},
+		"radboud-university": {
+			"campusImage": "/media/universities/campuses/radboud-university.webp",
+			"campusAlt": "Radboud University campus",
+			"logo": "/media/universities/logos/radboud-university.jpg",
+			"credit": "Wikipedia"
+		},
+		"ramon-llull-university-blanquerna-school-of-communication-and-international-relations": {
+			"campusImage": "/media/universities/campuses/ramon-llull-university-blanquerna-school-of-communication-and-international-relations.webp",
+			"campusAlt": "Ramon Llull University-Blanquerna School of Communication and International Relations campus",
+			"logo": "/media/universities/logos/ramon-llull-university-blanquerna-school-of-communication-and-international-relations.png",
+			"credit": "Wikipedia / Official university website"
+		},
+		"reed-college": {
+			"campusImage": "/media/universities/campuses/reed-college.webp",
+			"campusAlt": "Reed College campus",
+			"logo": "/media/universities/logos/reed-college.svg",
+			"credit": "Wikipedia"
+		},
+		"rennes-school-of-business": {
+			"campusImage": "/media/universities/campuses/rennes-school-of-business.webp",
+			"campusAlt": "Rennes School of Business campus",
+			"logo": "/media/universities/logos/rennes-school-of-business.jpg",
+			"credit": "Wikipedia"
+		},
+		"richmond-american-university-london-raul": {
+			"campusImage": "/media/universities/campuses/richmond-american-university-london-raul.webp",
+			"campusAlt": "Richmond American University London (RAUL) campus",
+			"logo": "/media/universities/logos/richmond-american-university-london-raul.svg",
+			"credit": "Wikipedia"
+		},
+		"ritsumeikan-asia-pacific-university": {
+			"campusImage": "/media/universities/campuses/ritsumeikan-asia-pacific-university.webp",
+			"campusAlt": "Ritsumeikan Asia Pacific University campus",
+			"logo": "/media/universities/logos/ritsumeikan-asia-pacific-university.svg",
+			"credit": "Wikipedia"
+		},
+		"roanoke-college": {
+			"campusImage": "/media/universities/campuses/roanoke-college.webp",
+			"campusAlt": "Roanoke College campus",
+			"logo": "/media/universities/logos/roanoke-college.svg",
+			"credit": "Wikipedia"
+		},
+		"sathyabama-institute-of-science-and-technology": {
+			"campusImage": "/media/universities/campuses/sathyabama-institute-of-science-and-technology.webp",
+			"campusAlt": "Sathyabama Institute of Science and Technology campus",
+			"logo": "/media/universities/logos/sathyabama-institute-of-science-and-technology.png",
+			"credit": "Wikipedia"
+		},
+		"sciences-po-institute-d-etudes-politiques-de-paris": {
+			"campusImage": "/media/universities/campuses/sciences-po-institute-d-etudes-politiques-de-paris.webp",
+			"campusAlt": "Sciences Po (Institute d'Etudes Politiques de Paris) campus",
+			"logo": "/media/universities/logos/sciences-po-institute-d-etudes-politiques-de-paris.svg",
+			"credit": "Wikipedia"
+		},
+		"soka-university": {
+			"campusImage": "/media/universities/campuses/soka-university.webp",
+			"campusAlt": "Soka University campus",
+			"logo": "/media/universities/logos/soka-university.png",
+			"credit": "Wikipedia"
+		},
+		"st-olaf-college": {
+			"campusImage": "/media/universities/campuses/st-olaf-college.webp",
+			"campusAlt": "St. Olaf College campus",
+			"logo": "/media/universities/logos/st-olaf-college.svg",
+			"credit": "Wikipedia"
+		},
+		"state-university-of-new-york-suny-at-cortland": {
+			"campusImage": "/media/universities/campuses/state-university-of-new-york-suny-at-cortland.webp",
+			"campusAlt": "State University of New York (SUNY) at Cortland campus",
+			"logo": "/media/universities/logos/state-university-of-new-york-suny-at-cortland.svg",
+			"credit": "Official university website / Wikipedia"
+		},
+		"state-university-of-new-york-suny-at-new-paltz": {
+			"campusImage": "/media/universities/campuses/state-university-of-new-york-suny-at-new-paltz.webp",
+			"campusAlt": "State University of New York (SUNY) at New Paltz campus",
+			"logo": "/media/universities/logos/state-university-of-new-york-suny-at-new-paltz.svg",
+			"credit": "Wikipedia"
+		},
+		"stony-brook-university": {
+			"campusImage": "/media/universities/campuses/stony-brook-university.webp",
+			"campusAlt": "Stony Brook University campus",
+			"logo": "/media/universities/logos/stony-brook-university.svg",
+			"credit": "Wikipedia"
+		},
+		"technical-university-darmstadt": {
+			"campusImage": "/media/universities/campuses/technical-university-darmstadt.webp",
+			"campusAlt": "Technical University Darmstadt campus",
+			"logo": "/media/universities/logos/technical-university-darmstadt.svg",
+			"credit": "Wikipedia"
+		},
+		"technical-university-of-munich-tum": {
+			"campusImage": "/media/universities/campuses/technical-university-of-munich-tum.webp",
+			"campusAlt": "Technical University of Munich (TUM) campus",
+			"logo": "/media/universities/logos/technical-university-of-munich-tum.svg",
+			"credit": "Wikipedia"
+		},
+		"technische-hochschule-ingolstadt-thi": {
+			"campusImage": "/media/universities/campuses/technische-hochschule-ingolstadt-thi.webp",
+			"campusAlt": "Technische Hochschule Ingolstadt (THI) campus",
+			"logo": "/media/universities/logos/technische-hochschule-ingolstadt-thi.png",
+			"credit": "Wikipedia"
+		},
+		"technische-universiteit-eindhoven-tue": {
+			"campusImage": "/media/universities/campuses/technische-universiteit-eindhoven-tue.webp",
+			"campusAlt": "Technische Universiteit Eindhoven (TUE) campus",
+			"logo": "/media/universities/logos/technische-universiteit-eindhoven-tue.svg",
+			"credit": "Wikipedia"
+		},
+		"the-american-college-of-greece-acg": {
+			"campusImage": "/media/universities/campuses/the-american-college-of-greece-acg.webp",
+			"campusAlt": "The American College of Greece (ACG) campus",
+			"logo": "/media/universities/logos/the-american-college-of-greece-acg.jpg",
+			"credit": "Official university website / Wikipedia"
+		},
+		"the-american-university-of-the-emirates": {
+			"logo": "/media/universities/logos/the-american-university-of-the-emirates.png",
+			"credit": "Wikipedia"
+		},
+		"the-catholic-university-of-america-cua": {
+			"campusImage": "/media/universities/campuses/the-catholic-university-of-america-cua.webp",
+			"campusAlt": "The Catholic University of America (CUA) campus",
+			"logo": "/media/universities/logos/the-catholic-university-of-america-cua.png",
+			"credit": "Wikipedia"
+		},
+		"the-geneva-graduate-institute": {
+			"campusImage": "/media/universities/campuses/the-geneva-graduate-institute.webp",
+			"campusAlt": "The Geneva Graduate Institute campus",
+			"logo": "/media/universities/logos/the-geneva-graduate-institute.svg",
+			"credit": "Wikipedia"
+		},
+		"the-george-washington-university-elliott-school-of-global-affairs": {
+			"campusImage": "/media/universities/campuses/the-george-washington-university-elliott-school-of-global-affairs.webp",
+			"campusAlt": "The George Washington University Elliott School of Global Affairs campus",
+			"logo": "/media/universities/logos/the-george-washington-university-elliott-school-of-global-affairs.png",
+			"credit": "Wikipedia"
+		},
+		"the-manchester-metropolitan-university-mmu": {
+			"campusImage": "/media/universities/campuses/the-manchester-metropolitan-university-mmu.webp",
+			"campusAlt": "The Manchester Metropolitan University (MMU) campus",
+			"logo": "/media/universities/logos/the-manchester-metropolitan-university-mmu.svg",
+			"credit": "Wikipedia / Official university website"
+		},
+		"the-polytechnic-institute-of-braganca": {
+			"campusImage": "/media/universities/campuses/the-polytechnic-institute-of-braganca.webp",
+			"campusAlt": "The Polytechnic Institute of Braganca campus",
+			"logo": "/media/universities/logos/the-polytechnic-institute-of-braganca.png",
+			"credit": "Wikipedia"
+		},
+		"the-university-of-akron": {
+			"campusImage": "/media/universities/campuses/the-university-of-akron.webp",
+			"campusAlt": "The University of Akron campus",
+			"logo": "/media/universities/logos/the-university-of-akron.svg",
+			"credit": "Wikipedia"
+		},
+		"the-university-of-kansas": {
+			"campusImage": "/media/universities/campuses/the-university-of-kansas.webp",
+			"campusAlt": "The University of Kansas campus",
+			"logo": "/media/universities/logos/the-university-of-kansas.svg",
+			"credit": "Wikipedia"
+		},
+		"the-university-of-new-mexico": {
+			"campusImage": "/media/universities/campuses/the-university-of-new-mexico.webp",
+			"campusAlt": "The University of New Mexico campus",
+			"logo": "/media/universities/logos/the-university-of-new-mexico.png",
+			"credit": "Wikipedia"
+		},
+		"the-university-of-texas-at-austin": {
+			"campusImage": "/media/universities/campuses/the-university-of-texas-at-austin.webp",
+			"campusAlt": "The University of Texas at Austin campus",
+			"logo": "/media/universities/logos/the-university-of-texas-at-austin.png",
+			"credit": "Wikipedia"
+		},
+		"trinity-college-dublin": {
+			"campusImage": "/media/universities/campuses/trinity-college-dublin.webp",
+			"campusAlt": "Trinity College Dublin campus",
+			"logo": "/media/universities/logos/trinity-college-dublin.svg",
+			"credit": "Wikipedia"
+		},
+		"universidad-carlos-iii-de-madrid-uc3m": {
+			"campusImage": "/media/universities/campuses/universidad-carlos-iii-de-madrid-uc3m.webp",
+			"campusAlt": "Universidad Carlos III de Madrid (UC3M) campus",
+			"logo": "/media/universities/logos/universidad-carlos-iii-de-madrid-uc3m.svg",
+			"credit": "Wikipedia"
+		},
+		"universidad-del-rosario": {
+			"campusImage": "/media/universities/campuses/universidad-del-rosario.webp",
+			"campusAlt": "Universidad del Rosario campus",
+			"logo": "/media/universities/logos/universidad-del-rosario.jpg",
+			"credit": "Wikipedia"
+		},
+		"universidade-nova-de-lisboa": {
+			"campusImage": "/media/universities/campuses/universidade-nova-de-lisboa.webp",
+			"campusAlt": "Universidade Nova de Lisboa campus",
+			"logo": "/media/universities/logos/universidade-nova-de-lisboa.png",
+			"credit": "Wikipedia"
+		},
+		"universita-degli-studi-di-torino": {
+			"campusImage": "/media/universities/campuses/universita-degli-studi-di-torino.webp",
+			"campusAlt": "Università degli Studi di Torino campus",
+			"logo": "/media/universities/logos/universita-degli-studi-di-torino.svg",
+			"credit": "Wikipedia"
+		},
+		"universitat-autonoma-de-barcelona-uab": {
+			"campusImage": "/media/universities/campuses/universitat-autonoma-de-barcelona-uab.webp",
+			"campusAlt": "Universitat Autònoma De Barcelona (UAB) campus",
+			"logo": "/media/universities/logos/universitat-autonoma-de-barcelona-uab.svg",
+			"credit": "Official university website / Wikipedia"
+		},
+		"university-of-antwerp": {
+			"campusImage": "/media/universities/campuses/university-of-antwerp.webp",
+			"campusAlt": "University of Antwerp campus",
+			"logo": "/media/universities/logos/university-of-antwerp.svg",
+			"credit": "Wikipedia"
+		},
+		"university-of-bergen": {
+			"campusImage": "/media/universities/campuses/university-of-bergen.webp",
+			"campusAlt": "University of Bergen campus",
+			"logo": "/media/universities/logos/university-of-bergen.svg",
+			"credit": "Wikipedia"
+		},
+		"university-of-bratislava-eco": {
+			"campusImage": "/media/universities/campuses/university-of-bratislava-eco.webp",
+			"campusAlt": "University of Bratislava Eco campus",
+			"logo": "/media/universities/logos/university-of-bratislava-eco.jpg",
+			"credit": "Wikipedia"
+		},
+		"university-of-california-education-abroad-programs-uceap": {
+			"campusImage": "/media/universities/campuses/university-of-california-education-abroad-programs-uceap.webp",
+			"campusAlt": "University of California Education Abroad Programs (UCEAP) campus",
+			"logo": "/media/universities/logos/university-of-california-education-abroad-programs-uceap.png",
+			"credit": "Official university website"
+		},
+		"university-of-central-florida-ucf": {
+			"campusImage": "/media/universities/campuses/university-of-central-florida-ucf.webp",
+			"campusAlt": "University of Central Florida (UCF) campus",
+			"logo": "/media/universities/logos/university-of-central-florida-ucf.svg",
+			"credit": "Wikipedia"
+		},
+		"university-of-copenhagen": {
+			"campusImage": "/media/universities/campuses/university-of-copenhagen.webp",
+			"campusAlt": "University of Copenhagen campus",
+			"logo": "/media/universities/logos/university-of-copenhagen.svg",
+			"credit": "Wikipedia"
+		},
+		"university-of-edinburgh": {
+			"campusImage": "/media/universities/campuses/university-of-edinburgh.webp",
+			"campusAlt": "University of Edinburgh campus",
+			"logo": "/media/universities/logos/university-of-edinburgh.jpg",
+			"credit": "Wikipedia"
+		},
+		"university-of-geneva": {
+			"campusImage": "/media/universities/campuses/university-of-geneva.webp",
+			"campusAlt": "University of Geneva campus",
+			"logo": "/media/universities/logos/university-of-geneva.svg",
+			"credit": "Wikipedia"
+		},
+		"university-of-groningen": {
+			"campusImage": "/media/universities/campuses/university-of-groningen.webp",
+			"campusAlt": "University of Groningen campus",
+			"logo": "/media/universities/logos/university-of-groningen.jpg",
+			"credit": "Wikipedia"
+		},
+		"university-of-helsinki": {
+			"campusImage": "/media/universities/campuses/university-of-helsinki.webp",
+			"campusAlt": "University of Helsinki campus",
+			"logo": "/media/universities/logos/university-of-helsinki.svg",
+			"credit": "Wikipedia"
+		},
+		"university-of-konstanz": {
+			"campusImage": "/media/universities/campuses/university-of-konstanz.webp",
+			"campusAlt": "University of Konstanz campus",
+			"logo": "/media/universities/logos/university-of-konstanz.svg",
+			"credit": "Wikipedia"
+		},
+		"university-of-ljubljana": {
+			"campusImage": "/media/universities/campuses/university-of-ljubljana.webp",
+			"campusAlt": "University of Ljubljana campus",
+			"logo": "/media/universities/logos/university-of-ljubljana.svg",
+			"credit": "Wikipedia"
+		},
+		"university-of-orleans": {
+			"campusImage": "/media/universities/campuses/university-of-orleans.webp",
+			"campusAlt": "University of Orleans campus",
+			"logo": "/media/universities/logos/university-of-orleans.png",
+			"credit": "Wikipedia"
+		},
+		"university-of-oslo": {
+			"campusImage": "/media/universities/campuses/university-of-oslo.webp",
+			"campusAlt": "University of Oslo campus",
+			"logo": "/media/universities/logos/university-of-oslo.png",
+			"credit": "Wikipedia"
+		},
+		"university-of-palermo": {
+			"campusImage": "/media/universities/campuses/university-of-palermo.webp",
+			"campusAlt": "University of Palermo campus",
+			"logo": "/media/universities/logos/university-of-palermo.svg",
+			"credit": "Wikipedia"
+		},
+		"university-of-pennsylvania": {
+			"campusImage": "/media/universities/campuses/university-of-pennsylvania.webp",
+			"campusAlt": "University of Pennsylvania campus",
+			"logo": "/media/universities/logos/university-of-pennsylvania.svg",
+			"credit": "Wikipedia"
+		},
+		"university-of-southern-denmark-usd": {
+			"campusImage": "/media/universities/campuses/university-of-southern-denmark-usd.webp",
+			"campusAlt": "University of Southern Denmark (USD) campus",
+			"logo": "/media/universities/logos/university-of-southern-denmark-usd.svg",
+			"credit": "Wikipedia"
+		},
+		"university-of-st-andrews": {
+			"campusImage": "/media/universities/campuses/university-of-st-andrews.webp",
+			"campusAlt": "University of St. Andrews campus",
+			"logo": "/media/universities/logos/university-of-st-andrews.png",
+			"credit": "Wikipedia"
+		},
+		"university-of-tartu": {
+			"campusImage": "/media/universities/campuses/university-of-tartu.webp",
+			"campusAlt": "University of Tartu campus",
+			"logo": "/media/universities/logos/university-of-tartu.svg",
+			"credit": "Wikipedia"
+		},
+		"university-of-the-incarnate-word": {
+			"campusImage": "/media/universities/campuses/university-of-the-incarnate-word.webp",
+			"campusAlt": "University of the Incarnate Word campus",
+			"logo": "/media/universities/logos/university-of-the-incarnate-word.svg",
+			"credit": "Wikipedia"
+		},
+		"university-of-the-pacific": {
+			"campusImage": "/media/universities/campuses/university-of-the-pacific.webp",
+			"campusAlt": "University of the Pacific campus",
+			"logo": "/media/universities/logos/university-of-the-pacific.svg",
+			"credit": "Wikipedia"
+		},
+		"university-of-twente": {
+			"campusImage": "/media/universities/campuses/university-of-twente.webp",
+			"campusAlt": "University of Twente campus",
+			"logo": "/media/universities/logos/university-of-twente.svg",
+			"credit": "Wikipedia"
+		},
+		"vienna-university-of-economics-and-business-wu": {
+			"campusImage": "/media/universities/campuses/vienna-university-of-economics-and-business-wu.webp",
+			"campusAlt": "Vienna University of Economics and Business (WU) campus",
+			"logo": "/media/universities/logos/vienna-university-of-economics-and-business-wu.svg",
+			"credit": "Wikipedia"
+		},
+		"virginia-polytechnic-institute-and-state-university-virginia-tech": {
+			"campusImage": "/media/universities/campuses/virginia-polytechnic-institute-and-state-university-virginia-tech.webp",
+			"campusAlt": "Virginia Polytechnic Institute and State University (Virginia Tech) campus",
+			"logo": "/media/universities/logos/virginia-polytechnic-institute-and-state-university-virginia-tech.svg",
+			"credit": "Wikipedia / Official university website"
+		},
+		"vrije-universiteit-amsterdam": {
+			"campusImage": "/media/universities/campuses/vrije-universiteit-amsterdam.webp",
+			"campusAlt": "Vrije Universiteit Amsterdam campus",
+			"logo": "/media/universities/logos/vrije-universiteit-amsterdam.png",
+			"credit": "Wikipedia"
+		},
+		"vytautas-magnus-university": {
+			"campusImage": "/media/universities/campuses/vytautas-magnus-university.webp",
+			"campusAlt": "Vytautas Magnus University campus",
+			"logo": "/media/universities/logos/vytautas-magnus-university.svg",
+			"credit": "Wikipedia"
+		},
+		"washington-and-jefferson-college": {
+			"campusImage": "/media/universities/campuses/washington-and-jefferson-college.webp",
+			"campusAlt": "Washington & Jefferson College campus",
+			"logo": "/media/universities/logos/washington-and-jefferson-college.png",
+			"credit": "Wikipedia"
+		},
+		"washington-college": {
+			"campusImage": "/media/universities/campuses/washington-college.webp",
+			"campusAlt": "Washington College campus",
+			"logo": "/media/universities/logos/washington-college.png",
+			"credit": "Wikipedia"
+		},
+		"washington-state-university": {
+			"campusImage": "/media/universities/campuses/washington-state-university.webp",
+			"campusAlt": "Washington State University campus",
+			"logo": "/media/universities/logos/washington-state-university.svg",
+			"credit": "Wikipedia"
+		},
+		"wayne-state-university": {
+			"campusImage": "/media/universities/campuses/wayne-state-university.webp",
+			"campusAlt": "Wayne State University campus",
+			"logo": "/media/universities/logos/wayne-state-university.svg",
+			"credit": "Wikipedia"
+		},
+		"wellesley-college": {
+			"campusImage": "/media/universities/campuses/wellesley-college.webp",
+			"campusAlt": "Wellesley College campus",
+			"logo": "/media/universities/logos/wellesley-college.svg",
+			"credit": "Wikipedia"
+		},
+		"west-virginia-university": {
+			"campusImage": "/media/universities/campuses/west-virginia-university.webp",
+			"campusAlt": "West Virginia University campus",
+			"logo": "/media/universities/logos/west-virginia-university.svg",
+			"credit": "Wikipedia"
+		},
+		"yildiz-technical-university": {
+			"campusImage": "/media/universities/campuses/yildiz-technical-university.webp",
+			"campusAlt": "Yildiz Technical University campus",
+			"logo": "/media/universities/logos/yildiz-technical-university.svg",
+			"credit": "Wikipedia"
+		}
+	}
+}

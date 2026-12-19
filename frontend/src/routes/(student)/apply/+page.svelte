@@ -2,18 +2,25 @@
 	// G3: the application, in the 7 steps of IPSO's real Fall 2027 form.
 	// Every "Save & continue" saves the draft (PUT /api/application). Submit is final:
 	// after it the server refuses every edit and upload.
+	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import PageHeader from '#lib/components/student/PageHeader.svelte';
 	import Icon from '#lib/components/student/Icon.svelte';
 	import { store, wordCount } from '#lib/student/store.svelte.ts';
+	import { discovery } from '#lib/student/discovery.svelte.ts';
 	import { catalog } from '#lib/explore/catalog.svelte.ts';
+	import {
+		allChoicesHighCompetition,
+		competitionBadgeClass,
+		competitionLabel,
+		formatDemandSummary
+	} from '#lib/explore/demand.ts';
 	import { auth } from '#lib/auth/store.svelte.ts';
 	import { DOCUMENTS, RULES } from '#lib/student/mocks.ts';
 	import type { DocType } from '#lib/student/types.ts';
 	import { getFeedback } from '#lib/student/coach.ts';
 	import UniversityAutocomplete from '#lib/components/student/UniversityAutocomplete.svelte';
-	import { discovery } from '#lib/student/discovery.svelte.ts';
 
 	const STEPS = [
 		{ title: 'Eligibility', hint: 'GPA, declared major, credits' },
@@ -33,7 +40,14 @@
 	const myLevel = $derived(store.user?.level ?? 'UG');
 	const myGpa = $derived(store.eligibilityProfile?.gpa ?? null);
 	const disabled = $derived(store.locked);
+	const allHighCompetition = $derived(
+		allChoicesHighCompetition(store.application.pref, discovery.demandBySlug)
+	);
 	const goalsWords = $derived(wordCount(a.qGoals));
+
+	onMount(() => {
+		if (!discovery.demandLoaded) void discovery.loadDemand();
+	});
 	const adaptWords = $derived(wordCount(a.qAdaptability));
 	const deadlineText = new Date(RULES.deadline).toLocaleString('en-GB', {
 		day: 'numeric',
@@ -516,6 +530,7 @@
 						{#each [0, 1, 2] as slot (slot)}
 							{@const err = store.prefErrors[slot]}
 							{@const chosen = catalog.bySlug(store.application.pref[slot])}
+							{@const demand = store.application.pref[slot] ? discovery.demandOf(store.application.pref[slot]) : null}
 							<div class="grid grid-cols-[44px_minmax(0,1fr)] gap-3 items-start">
 								<span class="h-11 rounded-xl flex items-center justify-center font-mono-num font-bold text-sm {slot === 0 ? 'bg-[#131b2e] text-white' : 'bg-[#e5eeff] text-[#0b1c30]'}">
 									#{slot + 1}
@@ -556,9 +571,28 @@
 											{/each}
 										</select>
 									{/if}
+									{#if demand}
+										<div class="mt-1 flex flex-wrap items-center gap-2 text-xs min-w-0">
+											<span class="font-data text-ink-secondary">{formatDemandSummary(demand)}</span>
+											<span
+												class="rounded-full px-2 py-0.5 text-[11px] font-semibold {competitionBadgeClass(demand.competition)}"
+											>
+												{competitionLabel(demand.competition)}
+											</span>
+										</div>
+									{/if}
 								</div>
 							</div>
 						{/each}
+						{#if allHighCompetition}
+							<div
+								role="status"
+								class="rounded-xl border border-status-warning/30 bg-status-warning/10 px-4 py-3 text-xs sm:text-sm text-status-warning"
+							>
+								All three of your current choices are high-competition. Consider adding a
+								lower-competition backup in Choice #3 to improve your chances of placement.
+							</div>
+						{/if}
 						<p class="text-xs text-[#515f74]">
 							IPSO will do its best to place you in one of your choices, but seats are limited. Placement isn't guaranteed.
 						</p>
