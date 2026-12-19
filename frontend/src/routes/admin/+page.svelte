@@ -175,11 +175,11 @@
 	const MATCH_GROUP_PAGE_SIZE = 8;
 
 	// Matching results filtration state (matched / unplaced / fill rates / shortlists)
-	let matchSearch = $state('');
-	let matchRankFilter = $state<'all' | '1' | '2' | '3' | '0'>('all');
-	let matchLockFilter = $state<'all' | 'finalized' | 'simulated'>('all');
-	let matchPartnerSlug = $state('all');
-	let matchMajorFilter = $state('all');
+	let matchSearch = $state("");
+	let matchRankFilter = $state<"all" | "1" | "2" | "3" | "0">("all");
+	let matchLockFilter = $state<"all" | "finalized" | "simulated">("all");
+	let matchPartnerSlug = $state("all");
+	let matchMajorFilter = $state("all");
 	let matchMinGpa = $state(0);
 	let matchSortBy = $state<PlacementSortKey>("score_desc");
 
@@ -270,7 +270,7 @@
 				adminApi.getApplications(),
 				adminApi.getUniversities(),
 				adminApi.getRuns(),
-				adminApi.getFinalized(selectedCycle)
+				adminApi.getFinalized(selectedCycle),
 			]);
 			overview = ov;
 			applications = appRes.applications;
@@ -291,7 +291,7 @@
 		try {
 			const [ov, finRes] = await Promise.all([
 				adminApi.getOverview(selectedCycle),
-				adminApi.getFinalized(selectedCycle)
+				adminApi.getFinalized(selectedCycle),
 			]);
 			overview = ov;
 			finalizedPlacements = finRes.finalized;
@@ -692,12 +692,12 @@
 	}
 
 	function resetMatchResultsFilters(tab?: MatchResultTab) {
-		if (!tab || tab === 'matched') {
-			matchSearch = '';
-			matchRankFilter = 'all';
-			matchLockFilter = 'all';
-			matchPartnerSlug = 'all';
-			matchMajorFilter = 'all';
+		if (!tab || tab === "matched") {
+			matchSearch = "";
+			matchRankFilter = "all";
+			matchLockFilter = "all";
+			matchPartnerSlug = "all";
+			matchMajorFilter = "all";
 			matchMinGpa = 0;
 			matchSortBy = "score_desc";
 		}
@@ -854,7 +854,9 @@
 
 	function syncFinalizedIntoSimulation() {
 		if (!simulation) return;
-		const byEmail = new Map(finalizedPlacements.map((f) => [f.studentEmail, f]));
+		const byEmail = new Map(
+			finalizedPlacements.map((f) => [f.studentEmail, f]),
+		);
 		let lockedCount = 0;
 		const nextPlacements = simulation.placements.map((p) => {
 			const fp = byEmail.get(p.studentEmail);
@@ -864,24 +866,27 @@
 					...p,
 					finalized: true,
 					finalizedBy: fp.finalizedBy,
-					finalizedAt: fp.finalizedAt
+					finalizedAt: fp.finalizedAt,
 				};
 			}
-			return { ...p, finalized: false, finalizedBy: '', finalizedAt: '' };
+			return { ...p, finalized: false, finalizedBy: "", finalizedAt: "" };
 		});
 		const lockedPerSlug = new Map<string, number>();
 		for (const fp of finalizedPlacements) {
-			lockedPerSlug.set(fp.universitySlug, (lockedPerSlug.get(fp.universitySlug) ?? 0) + 1);
+			lockedPerSlug.set(
+				fp.universitySlug,
+				(lockedPerSlug.get(fp.universitySlug) ?? 0) + 1,
+			);
 		}
 		const nextFills = simulation.universityFills.map((u) => ({
 			...u,
-			finalizedSeats: lockedPerSlug.get(u.slug) ?? 0
+			finalizedSeats: lockedPerSlug.get(u.slug) ?? 0,
 		}));
 		simulation = {
 			...simulation,
 			finalizedCount: lockedCount,
 			placements: nextPlacements,
-			universityFills: nextFills
+			universityFills: nextFills,
 		};
 	}
 
@@ -894,17 +899,22 @@
 				universitySlug: row.universitySlug,
 				seatLabel: row.seatLabel,
 				prefRank: row.prefRank,
-				score: row.weight
+				score: row.weight,
 			});
 			finalizedPlacements = [
 				created,
-				...finalizedPlacements.filter((f) => f.studentEmail !== created.studentEmail)
+				...finalizedPlacements.filter(
+					(f) => f.studentEmail !== created.studentEmail,
+				),
 			];
 			syncFinalizedIntoSimulation();
 			hasPendingLockChanges = true;
-			void adminApi.getOverview(selectedCycle).then((ov) => (overview = ov)).catch(() => {});
+			void adminApi
+				.getOverview(selectedCycle)
+				.then((ov) => (overview = ov))
+				.catch(() => {});
 			showToast(
-				`Finalized ${created.studentName || created.studentEmail} at ${created.universityName}. Excluded from next simulation.`
+				`Finalized ${created.studentName || created.studentEmail} at ${created.universityName}. Excluded from next simulation.`,
 			);
 		} catch (e) {
 			showToast(msgOf(e));
@@ -916,17 +926,24 @@
 	async function handleUnfinalizePlacement(email: string) {
 		finalizingEmail = email;
 		try {
-			const target = finalizedPlacements.find((f) => f.studentEmail === email);
+			const target = finalizedPlacements.find(
+				(f) => f.studentEmail === email,
+			);
 			await adminApi.unfinalizePlacement(email, selectedCycle);
-			finalizedPlacements = finalizedPlacements.filter((f) => f.studentEmail !== email);
+			finalizedPlacements = finalizedPlacements.filter(
+				(f) => f.studentEmail !== email,
+			);
 			syncFinalizedIntoSimulation();
 			hasPendingLockChanges = true;
-			if (finalizedPlacements.length === 0 && matchLockFilter !== 'all') {
-				matchLockFilter = 'all';
+			if (finalizedPlacements.length === 0 && matchLockFilter !== "all") {
+				matchLockFilter = "all";
 			}
-			void adminApi.getOverview(selectedCycle).then((ov) => (overview = ov)).catch(() => {});
+			void adminApi
+				.getOverview(selectedCycle)
+				.then((ov) => (overview = ov))
+				.catch(() => {});
 			showToast(
-				`Removed finalization for ${target?.studentName || email}. Returned to next simulation pool.`
+				`Removed finalization for ${target?.studentName || email}. Returned to next simulation pool.`,
 			);
 		} catch (e) {
 			showToast(msgOf(e));
@@ -941,12 +958,15 @@
 		try {
 			const res = await adminApi.clearFinalized(selectedCycle);
 			finalizedPlacements = [];
-			matchLockFilter = 'all';
+			matchLockFilter = "all";
 			syncFinalizedIntoSimulation();
 			hasPendingLockChanges = true;
-			void adminApi.getOverview(selectedCycle).then((ov) => (overview = ov)).catch(() => {});
+			void adminApi
+				.getOverview(selectedCycle)
+				.then((ov) => (overview = ov))
+				.catch(() => {});
 			showToast(
-				`Cleared ${res.removed} finalized ${res.removed === 1 ? 'placement' : 'placements'}. All returned to simulation pool.`
+				`Cleared ${res.removed} finalized ${res.removed === 1 ? "placement" : "placements"}. All returned to simulation pool.`,
 			);
 		} catch (e) {
 			showToast(msgOf(e));
@@ -1371,7 +1391,22 @@
 
 		downloadCsv(
 			`auc_${runTag}_matched_${filteredPlacements.length}.csv`,
-			['Run', 'Cycle', 'Strategy', 'Student Name', 'AUC ID', 'Email', 'Major', 'GPA', 'Assigned University', 'University Slug', 'Seat Slot', 'Choice Rank', 'Fit Score', 'Placement Status'],
+			[
+				"Run",
+				"Cycle",
+				"Strategy",
+				"Student Name",
+				"AUC ID",
+				"Email",
+				"Major",
+				"GPA",
+				"Assigned University",
+				"University Slug",
+				"Seat Slot",
+				"Choice Rank",
+				"Fit Score",
+				"Placement Status",
+			],
 			filteredPlacements.map((r) => [
 				loadedRunSummary?.runCode ?? "LIVE-SIM",
 				simulation!.cycle,
@@ -1386,8 +1421,10 @@
 				r.seatLabel,
 				r.rankLabel,
 				r.weight.toFixed(4),
-				r.finalized || finalizedEmailSet.has(r.studentEmail) ? 'Finalized' : 'Simulated'
-			])
+				r.finalized || finalizedEmailSet.has(r.studentEmail)
+					? "Finalized"
+					: "Simulated",
+			]),
 		);
 		showToast(
 			`Exported ${filteredPlacements.length} matched placements to CSV.`,
@@ -1494,7 +1531,9 @@
 		for (const f of finalizedPlacements) map.set(f.studentEmail, f);
 		return map;
 	});
-	const finalizedEmailSet = $derived(new Set(finalizedPlacements.map((f) => f.studentEmail)));
+	const finalizedEmailSet = $derived(
+		new Set(finalizedPlacements.map((f) => f.studentEmail)),
+	);
 
 	const filteredPlacements = $derived.by(() => {
 		if (!simulation) return [];
@@ -2375,7 +2414,10 @@
 						</div>
 					{:else}
 						{#if simulation.mode !== "shortlists"}
-							<MatchingKpiStrip {simulation} finalizedCount={finalizedPlacements.length} />
+							<MatchingKpiStrip
+								{simulation}
+								finalizedCount={finalizedPlacements.length}
+							/>
 						{/if}
 
 						<MatchingResultsSection
