@@ -610,29 +610,3 @@ Vector<Pair<T1, T2>> BipartiteGraph<T1, T2>::get_max_weight_matching() {
 //     }
 //     return result;
 // }
-
-template<class T1,class T2>
-void BipartiteGraph<T1, T2>::debug_print() {
-    std::cout << "=== GRAPH DEBUG INFO ===\n\n";
-
-    std::cout << "--- SET 1 (Students) [" << num_set1 << "] ---\n";
-    for (int i = 0; i < num_set1; ++i) {
-        std::cout << "  ID " << i << ": " << id_to_set1[i] << "\n";
-    }
-
-    std::cout << "\n--- SET 2 (Internships) [" << num_set2 << "] ---\n";
-    for (int i = 0; i < num_set2; ++i) {
-        std::cout << "  ID " << i << ": " << id_to_set2[i] << "\n";
-    }
-
-    std::cout << "\n--- ADJACENCY LIST (Unweighted / HK) ---\n";
-    for (int i = 0; i < num_set1; ++i) {
-        std::cout << "  " << id_to_set1[i] << " -> ";
-        for (const auto& edge : adj_list[i]) {
-            std::cout << id_to_set2[edge.to] << " (weight: " << edge.weight << ") ";
-        }
-        std::cout << "\n";
-    }
-
-    std::cout << "========================\n";
-}

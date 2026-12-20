@@ -41,7 +41,6 @@ class BipartiteGraph{
         Vector<Pair<T1,T2>> get_max_weight_matching(); //returns result of Hungarian algorithm
         // Commented out unimplemented declaration to match the commented-out body in bipartite.tpp (avoids linker error).
         // Vector<Pair<T1,T2>> get_max_weight_matching_jv(); //returns result of Jonker-Volgenant algorithm
-        void debug_print(); // Testing the graph (Function made by AI)
 
     private:
         void add_node_set1(T1 item);

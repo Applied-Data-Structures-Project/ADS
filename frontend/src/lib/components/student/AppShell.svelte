@@ -51,6 +51,11 @@
 	});
 
 	const activeLabel = $derived(allItems.find((i) => i.href === activeHref)?.label ?? '');
+	const showAmbientBubbles = $derived(
+		!['/explore', '/saved', '/me'].some(
+			(prefix) => page.url.pathname === prefix || page.url.pathname.startsWith(prefix + '/')
+		)
+	);
 
 	const initials = $derived(
 		personName
@@ -241,8 +246,24 @@
 	</aside>
 
 	<!-- PAGE -->
-	<div class="pt-16 md:pt-[72px] pb-20 md:pb-8 {sidebarCollapsed ? 'md:pl-[72px]' : 'md:pl-64'} transition-all duration-150">
-		<main class="min-h-[calc(100vh-4.5rem)] bg-[#f8f9ff] px-4 sm:px-6 lg:px-8 pb-8 pt-5 md:pt-6 max-w-[1440px]">
+	{#if showAmbientBubbles}
+		<!-- Subtle 5-bubble canvas backdrop (excluded on Partner Universities /explore routes) -->
+		<div aria-hidden="true" class="fixed inset-0 z-0 pointer-events-none overflow-hidden">
+			<div
+				class="absolute -top-28 -right-24 w-[420px] h-[420px] rounded-full app-ambient-a app-ambient-ring"
+			></div>
+			<div class="absolute top-20 right-36 w-[180px] h-[180px] rounded-full app-ambient-b"></div>
+			<div class="absolute top-[42%] -left-24 w-[320px] h-[320px] rounded-full app-ambient-b"></div>
+			<div
+				class="absolute bottom-8 -left-10 md:left-[185px] w-[290px] h-[290px] rounded-full app-ambient-a app-ambient-ring"
+			></div>
+			<div
+				class="absolute -bottom-36 right-[14%] w-[440px] h-[440px] rounded-full app-ambient-c app-ambient-ring"
+			></div>
+		</div>
+	{/if}
+	<div class="relative z-10 pt-16 md:pt-[72px] pb-20 md:pb-8 {sidebarCollapsed ? 'md:pl-[72px]' : 'md:pl-64'} transition-all duration-150">
+		<main class="min-h-[calc(100vh-4.5rem)] px-4 sm:px-6 lg:px-8 pb-8 pt-5 md:pt-6 max-w-[1440px]">
 			{@render children()}
 		</main>
 	</div>

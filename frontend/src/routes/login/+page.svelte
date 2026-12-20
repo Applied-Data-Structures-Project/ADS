@@ -78,6 +78,35 @@
 	<div class="min-h-screen lg:grid lg:grid-cols-[1.08fr_1fr]">
 		<!-- BRAND PANEL -->
 		<aside class="relative hidden lg:flex flex-col justify-between overflow-hidden bg-[#0b1c30] p-10 xl:p-14 text-white">
+			<!-- Blurred AUC New Cairo campus background -->
+			<img
+				src="/auc-campus.jpg"
+				alt=""
+				aria-hidden="true"
+				class="pointer-events-none select-none absolute inset-0 h-full w-full object-cover object-center blur-[3px] scale-105"
+			/>
+			<div
+				aria-hidden="true"
+				class="pointer-events-none absolute inset-0 bg-[#0b1c30]/75"
+			></div>
+			<!-- Flowing curved wave divider matching the right-side canvas color (zero seam) -->
+			<svg
+				aria-hidden="true"
+				viewBox="0 0 120 1000"
+				preserveAspectRatio="none"
+				class="pointer-events-none select-none absolute inset-y-0 -right-px h-full w-20 xl:w-28"
+			>
+				<!-- Subtle translucent inner ribbon echoing the right-side waves -->
+				<path
+					d="M52,0 C110,200 18,390 66,600 C106,780 34,900 72,1000 L120,1000 L120,0 Z"
+					fill={dark ? '#93c5fd' : '#dce9ff'}
+					fill-opacity={dark ? 0.14 : 0.24}
+				/>
+				<path
+					d="M68,0 C122,220 34,420 80,630 C118,800 48,910 86,1000 L120,1000 L120,0 Z"
+					fill={dark ? '#0b1120' : '#f8f9ff'}
+				/>
+			</svg>
 			<div class="absolute -right-28 -top-28 h-80 w-80 rounded-full bg-[#dce9ff]/10 blur-3xl"></div>
 			<div class="absolute -left-20 bottom-10 h-64 w-64 rounded-full bg-[#0b1c30]/60 blur-2xl"></div>
 
